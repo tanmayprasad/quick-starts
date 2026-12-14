@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>..\app.ico</ApplicationIcon>
+    <UseWPF>true</UseWPF>
+    <!-- WPF data binding needs real culture data; without it the app list crashes the window. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn><!-- the Windows 11 theme API is still marked experimental -->
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\app.ico" Link="app.ico"/>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <ProjectReference Include="..\QuickStarts.Core\QuickStarts.Core.csproj" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" Trim="false" />
+  </ItemGroup>
+</Project>

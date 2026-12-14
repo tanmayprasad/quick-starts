@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+build/
+.dart_tool/
+*.user
+.vs/
+
+# Built downloads
+release/
+dist-plugins/

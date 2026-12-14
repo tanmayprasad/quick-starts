@@ -1,0 +1,52 @@
+<Window x:Class="QuickStarts.Manager.AppDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}">
+    <Window.Resources>
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,4,0,12"/>
+        </Style>
+    </Window.Resources>
+    <StackPanel Margin="24">
+        <StackPanel x:Name="CustomFields">
+            <Label Content="_Name" Target="{Binding ElementName=NameBox}" Foreground="{DynamicResource Text}" Padding="0"/>
+            <TextBox x:Name="NameBox"/>
+            <Label Content="_Opens (program, shortcut, file, folder or address)" Target="{Binding ElementName=PathBox}" Foreground="{DynamicResource Text}" Padding="0"/>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Folder…" Click="OnFolder" Style="{StaticResource Secondary}" Margin="8,4,0,12"/>
+                <Button DockPanel.Dock="Right" Content="File…" Click="OnFile" Style="{StaticResource Secondary}" Margin="8,4,0,12"/>
+                <TextBox x:Name="PathBox"/>
+            </DockPanel>
+        </StackPanel>
+        <Expander x:Name="Advanced" Header="Advanced (usually not needed)" Foreground="{DynamicResource Text}" Margin="0,0,0,12">
+            <StackPanel Margin="0,8,0,0">
+                <StackPanel x:Name="LaunchFields">
+                    <Label Content="_Arguments" Target="{Binding ElementName=ArgumentsBox}" Foreground="{DynamicResource Text}" Padding="0"/>
+                    <TextBox x:Name="ArgumentsBox" Margin="0,4,0,4"/>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12"
+                               Text="Extra instructions for a program, such as --incognito for a private browser window, or a folder for an editor to open."/>
+                    <Label Content="_Start in folder" Target="{Binding ElementName=WorkBox}" Foreground="{DynamicResource Text}" Padding="0"/>
+                    <TextBox x:Name="WorkBox" Margin="0,4,0,4"/>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12"
+                               Text="The folder the program works in. Empty means the folder the program is in."/>
+                </StackPanel>
+                <Label Content="_Program name while running" Target="{Binding ElementName=ProcessBox}" Foreground="{DynamicResource Text}" Padding="0"/>
+                <TextBox x:Name="ProcessBox" Margin="0,4,0,4"/>
+                <TextBlock Style="{StaticResource Note}"
+                           Text="Only for apps that start through a launcher and never show as open, for example game.exe."/>
+            </StackPanel>
+        </Expander>
+        <TextBlock x:Name="Problem" TextWrapping="Wrap" Foreground="{DynamicResource Danger}" Margin="0,0,0,8"/>
+        <DockPanel>
+            <Button x:Name="RemoveButton" DockPanel.Dock="Left" Content="Remove" Click="OnRemove" Style="{StaticResource DangerButton}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancel" IsCancel="True" Style="{StaticResource Secondary}"/>
+                <Button Content="Save" IsDefault="True" Click="OnSave" Margin="8,0,0,0" Style="{StaticResource Primary}"/>
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>QuickStarts</AssemblyName>
+    <ApplicationIcon>..\app.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <!-- Compiled to machine code: no JIT, smaller and faster to start. -->
+    <PublishAot Condition="'$(RuntimeIdentifier)' != ''">true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible><!-- keep the analyzers on for ordinary builds too -->
+    <OptimizationPreference>Size</OptimizationPreference>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+  </PropertyGroup>
+  <!-- Publish with the latest 10.0 compiler and runtime: the one bundled with the SDK has a security advisory.
+       Only when publishing, so that ordinary builds and tests use the installed runtime. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\QuickStarts.Core\QuickStarts.Core.csproj" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" Trim="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,236 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:quick_starts/main.dart';
+import 'package:quick_starts/pc/client.dart';
+import 'package:quick_starts/pc/network.dart';
+import 'package:quick_starts/state.dart';
+
+import 'fakes.dart';
+
+void main() {
+  test('pairing code parses, and other text is rejected', () {
+    final text = jsonEncode({'v': 1, 'id': 'x', 'name': 'PC', 'hosts': ['10.0.0.2'], 'port': 8770, 'pin': 'AA', 'secret': 's', 'mac': []});
+    expect(PairingCode.tryParse(text)?.port, 8770);
+    for (final bad in ['', 'https://example.com', '{}', '{"v":2}', text.replaceAll('["10.0.0.2"]', '[]')]) {
+      expect(PairingCode.tryParse(bad), isNull, reason: bad);
+    }
+  });
+
+  test('magic packet is six FF then the address sixteen times', () {
+    final packet = magicPacket('00:11:22:33:44:55')!;
+    expect(packet.length, 102);
+    expect(packet.sublist(0, 6), everyElement(0xFF));
+    expect(packet.sublist(96), [0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+    expect(magicPacket('00:11:22'), isNull);
+    expect(magicPacket('zz:11:22:33:44:55'), isNull);
+  });
+
+  test('finds the PC again at a new address and remembers it', () async {
+    final storage = MemoryStorage();
+    final state = await pairedState(FakePc()..onlyHost = '10.0.0.9', storage, ['10.0.0.9']);
+    expect(state.link, PcLink.online);
+    expect(PairedPc.fromJson(jsonDecode(storage.value!) as Map<String, dynamic>).hosts.first, '10.0.0.9');
+  });
+
+  test('a phone removed on the PC forgets the pairing', () async {
+    final storage = MemoryStorage();
+    final state = await pairedState(FakePc()..removed = true, storage);
+    expect(state.link, PcLink.unpaired);
+    expect(storage.value, isNull);
+    expect(state.notice, contains('removed'));
+  });
+
+  test('a saved pairing is restored', () async {
+    final storage = MemoryStorage()..value = jsonEncode(samplePc.toJson());
+    final state = AppState(storage: storage, connector: (_, host) => FakeApi(FakePc(), host), discover: (_) async => []);
+    await state.load();
+    expect(state.link, PcLink.online);
+    expect(state.apps, hasLength(sampleApps.length));
+  });
+
+  Future<void> show(WidgetTester tester, AppState state) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(QuickStartsApp(state: state));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('unpaired phone offers to scan', (tester) async {
+    final state = AppState(storage: MemoryStorage(), discover: (_) async => []);
+    await state.load();
+    await show(tester, state);
+    expect(find.text('Scan code'), findsOneWidget);
+    await tester.tap(find.text('Paste code instead'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'nonsense');
+    await tester.tap(find.widgetWithText(FilledButton, 'Pair'));
+    await tester.pumpAndSettle();
+    expect(find.text('That is not a Quick Starts pairing code.'), findsOneWidget);
+  });
+
+  testWidgets('offline PC offers wake and retry, and recovers', (tester) async {
+    final pc = FakePc()..reachable = false;
+    await show(tester, await pairedState(pc));
+    expect(find.text('Sample PC is offline'), findsOneWidget);
+    expect(find.text('Wake PC'), findsOneWidget);
+    pc.reachable = true;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Atlas Browser'), findsOneWidget);
+  });
+
+  testWidgets('tap starts an app and marks it open', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.text('Code Desk'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, ['start a3']);
+    expect(find.byIcon(Icons.circle), findsNWidgets(2), reason: 'in Open and in All apps');
+    expect(find.bySemanticsLabel(RegExp(r'Code Desk\nOpen')), findsNWidgets(2), reason: 'screen readers hear it is open');
+  });
+
+  testWidgets('force close only after confirmation', (tester) async {
+    final pc = FakePc()
+      ..running.add('a3')
+      ..closeResult = 'stillOpen';
+    await show(tester, await pairedState(pc));
+    await tester.longPress(find.text('Code Desk').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('unsaved work'), findsOneWidget);
+    expect(pc.calls, ['close a3 force=false']);
+
+    await tester.tap(find.text('Force close'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, hasLength(1), reason: 'the dialog must be confirmed first');
+    await tester.tap(find.widgetWithText(FilledButton, 'Force close'));
+    await tester.pumpAndSettle();
+    expect(pc.calls.last, 'close a3 force=true');
+    expect(pc.running, isEmpty);
+  });
+
+  testWidgets('pinned apps appear in their own row', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    expect(find.text('Pinned'), findsNothing);
+    await tester.longPress(find.text('Code Desk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pin to top'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(find.text('Code Desk'), findsNWidgets(2));
+  });
+
+  testWidgets('open apps get a section below pinned, without repeating pinned ones', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    expect(find.text('Open'), findsNothing);
+
+    pc.pinned.add('a3'); // Code Desk
+    pc.running.addAll(['a3', 'a7', 'a5']); // also Gale Chat and Ember Games
+    await tester.tap(find.byTooltip('PC'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reconnect'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Apps'));
+    await tester.pumpAndSettle();
+
+    double top(String text) => tester.getTopLeft(find.text(text).first).dy;
+    expect(top('Pinned'), lessThan(top('Open')));
+    expect(top('Open'), lessThan(top('All apps')));
+    expect(find.text('Code Desk'), findsNWidgets(2), reason: 'Pinned and All apps only');
+    expect(find.text('Gale Chat'), findsNWidgets(2), reason: 'Open and All apps');
+    // A to Z within the section.
+    expect(tester.getTopLeft(find.text('Ember Games').first).dx, lessThan(tester.getTopLeft(find.text('Gale Chat').first).dx));
+  });
+
+  testWidgets('search starts the chosen app', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.byTooltip('Search apps'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'wren');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wren Timer'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, ['start a23']);
+  });
+
+  testWidgets('paused PC says so', (tester) async {
+    await show(tester, await pairedState(FakePc()..paused = true));
+    expect(find.text('Remote control is paused'), findsOneWidget);
+  });
+
+  testWidgets('an app with a plugin asks first, and confirms what restarts it', (tester) async {
+    final pc = FakePc()..withPanel.add('a3');
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.text('Code Desk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose an account'), findsOneWidget);
+    expect(pc.calls, isEmpty, reason: 'nothing starts before a choice');
+
+    await tester.tap(find.text('Second'));
+    await tester.pumpAndSettle();
+    expect(find.text('It will restart.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, isEmpty);
+
+    await tester.tap(find.text('Code Desk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Second'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, ['act a3 2']);
+  });
+
+  testWidgets('a newer panel part shows the fallback text', (tester) async {
+    final pc = FakePc()
+      ..withPanel.add('a3')
+      ..panel = const Panel(title: 'Choose', fallback: 'Update to use this.', items: [PanelItem(type: 'slider', id: 's')]);
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.text('Code Desk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update to use this.'), findsOneWidget);
+  });
+
+  testWidgets('an app opened on the PC appears under Open by itself, only while the app is on screen', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    expect(find.text('Open'), findsNothing);
+
+    pc.running.add('a3');
+    await tester.pump(AppState.watchEvery);
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsOneWidget);
+
+    pc.running.clear();
+    await tester.pump(AppState.watchEvery);
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsNothing);
+
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    final before = pc.checks;
+    await tester.pump(AppState.watchEvery * 4);
+    expect(pc.checks, before, reason: 'nothing is asked in the background');
+
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(AppState.watchEvery);
+    await tester.pumpAndSettle();
+    expect(pc.checks, greaterThan(before));
+  });
+
+  testWidgets('signed out PC says so', (tester) async {
+    await show(tester, await pairedState(FakePc()..sessionState = 'signedOut'));
+    expect(find.text('Nobody is signed in'), findsOneWidget);
+  });
+}

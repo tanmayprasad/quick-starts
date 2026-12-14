@@ -1,0 +1,19 @@
+{
+  "id": "quickstarts.steam",
+  "name": "Steam accounts",
+  "publisher": "tmesto",
+  "version": "1.0.2",
+  "apiVersion": 1,
+  "minHostVersion": "1.0.0",
+  "run": "SteamPlugin.exe",
+  "matches": [
+    { "program": "steam.exe" },
+    { "scheme": "steam" }
+  ],
+  "permissions": [
+    "Read the names of the accounts Steam has saved (never passwords)",
+    "Change which account Steam signs in with",
+    "Close Steam",
+    "Turn off Steam's question about which account to use"
+  ]
+}

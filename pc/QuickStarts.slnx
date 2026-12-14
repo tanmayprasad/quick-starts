@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="QuickStarts.App/QuickStarts.App.csproj" />
+  <Project Path="QuickStarts.Core/QuickStarts.Core.csproj" />
+  <Project Path="QuickStarts.Manager/QuickStarts.Manager.csproj" />
+  <Project Path="QuickStarts.Tests/QuickStarts.Tests.csproj" />
+</Solution>
