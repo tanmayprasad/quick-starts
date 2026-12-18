@@ -11,8 +11,11 @@ public partial class AppDialog : Window
     public CustomApp App { get; private set; }
     public string ProcessName { get; private set; } = "";
     public bool Removed { get; private set; }
+    /// <summary>Null when the box was left as it was found.</summary>
+    public bool? Quit { get; private set; }
+    private readonly bool _quit;
 
-    public AppDialog(CustomApp app, bool custom, string processName, bool isNew)
+    public AppDialog(CustomApp app, bool custom, string processName, bool isNew, string target = "", bool quit = false)
     {
         InitializeComponent();
         App = app;
@@ -26,9 +29,12 @@ public partial class AppDialog : Window
         ArgumentsBox.Text = app.Arguments;
         WorkBox.Text = app.WorkingDirectory;
         ProcessBox.Text = processName;
+        QuitBox.IsChecked = _quit = quit;
+        // Scanned apps that are not programs (Store apps, links) cannot be quit.
+        QuitBox.Visibility = QuitNote.Visibility = custom || QuitRules.CanQuit(target) ? Visibility.Visible : Visibility.Collapsed;
         LaunchFields.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
         // Open when something is already set there, and for scanned apps, where it is all there is to edit.
-        Advanced.IsExpanded = !custom || app.Arguments.Length > 0 || app.WorkingDirectory.Length > 0 || processName.Length > 0;
+        Advanced.IsExpanded = !custom || app.Arguments.Length > 0 || app.WorkingDirectory.Length > 0 || processName.Length > 0 || quit;
     }
 
     private void OnFile(object sender, RoutedEventArgs e)
@@ -56,6 +62,7 @@ public partial class AppDialog : Window
             App = App with { Name = NameBox.Text.Trim(), Path = path, Arguments = ArgumentsBox.Text.Trim(), WorkingDirectory = WorkBox.Text.Trim() };
         }
         ProcessName = ProcessBox.Text.Trim();
+        Quit = QuitBox.IsChecked == true == _quit ? null : QuitBox.IsChecked == true;
         DialogResult = true;
     }
 

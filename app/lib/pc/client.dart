@@ -81,6 +81,26 @@ class PcApp {
       );
 }
 
+/// Apps the PC starts or closes together.
+class PcGroup {
+  const PcGroup({required this.id, required this.name, required this.appIds});
+  final String id, name;
+  final List<String> appIds;
+
+  static PcGroup fromJson(Map<String, dynamic> j) =>
+      PcGroup(id: j['id'] as String, name: j['name'] as String, appIds: (j['appIds'] as List).cast<String>());
+}
+
+/// What happened to one app of a group.
+class GroupResult {
+  const GroupResult({required this.name, required this.result, this.message});
+  final String name, result;
+  final String? message;
+
+  static GroupResult fromJson(Map<String, dynamic> j) =>
+      GroupResult(name: j['name'] as String, result: j['result'] as String, message: j['message'] as String?);
+}
+
 /// The version of panels this app can draw.
 const panelVersion = 1;
 
@@ -133,8 +153,14 @@ abstract class PcApi {
   Future<List<PcApp>> apps();
   Future<Uint8List> icon(String id);
 
-  /// Ids of the apps with a window on the PC. Cheap: it is asked every few seconds.
-  Future<Set<String>> running();
+  /// Ids of the apps with a window on the PC, and a mark that changes when the PC's lists do.
+  /// Cheap: it is asked every few seconds.
+  Future<(Set<String>, String?)> running();
+
+  Future<List<PcGroup>> groups();
+
+  /// Starts the group's apps in order, or closes them all.
+  Future<List<GroupResult>> runGroup(String id, {required bool close});
 
   /// "started", "focused" or "notFocused".
   Future<String> start(String id);
@@ -165,7 +191,8 @@ class PinnedClient implements PcApi {
   final String? token;
   late final HttpClient _http;
 
-  Future<Uint8List> _send(String method, String path, {Object? body, Map<String, String>? query, Duration timeout = const Duration(seconds: 40)}) async {
+  Future<Uint8List> _send(String method, String path,
+      {Object? body, Map<String, String>? query, Duration timeout = const Duration(seconds: 40), void Function(HttpHeaders)? headers}) async {
     Future<Uint8List> run() async {
       final request = await _http.openUrl(method, Uri(scheme: 'https', host: host, port: port, path: path, queryParameters: query));
       if (token != null) request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -176,6 +203,7 @@ class PinnedClient implements PcApi {
         request.add(bytes);
       }
       final response = await request.close();
+      headers?.call(response.headers);
       final data = await response.fold(BytesBuilder(copy: false), (b, chunk) => b..add(chunk));
       if (response.statusCode >= 400) {
         var code = 'error', message = 'The PC answered with an error (${response.statusCode}).';
@@ -229,8 +257,22 @@ class PinnedClient implements PcApi {
   }
 
   @override
-  Future<Set<String>> running() async =>
-      ((await _json('GET', '/api/v1/running', timeout: const Duration(seconds: 6))) as List).cast<String>().toSet();
+  Future<(Set<String>, String?)> running() async {
+    String? revision;
+    final data = await _send('GET', '/api/v1/running', timeout: const Duration(seconds: 6), headers: (h) => revision = h.value('x-revision'));
+    return ((jsonDecode(utf8.decode(data)) as List).cast<String>().toSet(), revision);
+  }
+
+  @override
+  Future<List<PcGroup>> groups() async =>
+      ((await _json('GET', '/api/v1/groups')) as List).map((e) => PcGroup.fromJson(e as Map<String, dynamic>)).toList();
+
+  @override
+  Future<List<GroupResult>> runGroup(String id, {required bool close}) async {
+    // Waits between apps and plugin switches add up.
+    final j = await _json('POST', '/api/v1/groups/$id/${close ? 'close' : 'start'}', timeout: const Duration(minutes: 5));
+    return (j as List).map((e) => GroupResult.fromJson(e as Map<String, dynamic>)).toList();
+  }
 
   @override
   void close() => _http.close(force: true);

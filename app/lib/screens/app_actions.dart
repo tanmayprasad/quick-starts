@@ -9,10 +9,10 @@ import 'common.dart';
 import 'panel_sheet.dart';
 
 /// Each takes the screen's context, so messages still show after a sheet that asked for the action has closed.
-Future<void> startApp(BuildContext context, AppState state, PcApp app) async {
+Future<void> startApp(BuildContext context, AppState state, PcApp app, {bool askPlugin = true}) async {
   HapticFeedback.lightImpact();
   // A plugin has something to ask first.
-  if (app.hasPanel) return showPanel(context, state, app);
+  if (app.hasPanel && askPlugin) return showPanel(context, state, app);
   say(context, app.running ? 'Switching to ${app.name}' : 'Starting ${app.name}');
   try {
     final result = await state.start(app);
@@ -39,6 +39,8 @@ Future<void> closeApp(BuildContext context, AppState state, PcApp app, {bool for
       say(context, '${app.name} closed.');
     case 'notRunning':
       say(context, '${app.name} is not open.');
+    case 'gameRunning':
+      say(context, 'A game is running, so ${app.name} was left open.');
     case 'elevated':
       say(context, '${app.name} runs as administrator. Close it on the PC.');
     default:

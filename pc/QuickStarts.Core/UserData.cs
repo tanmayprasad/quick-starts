@@ -6,7 +6,9 @@ public sealed record CustomApp(string Id, string Name, string Path, string Argum
 /// <summary>
 /// What the user changed about the app list. The manager writes it and asks for a refresh.
 /// </summary>
-public sealed record Customizations(List<string> Hidden, List<CustomApp> Custom, Dictionary<string, string> ProcessNames)
+/// <param name="Quit">Apps where the user changed whether closing also quits them; see <see cref="QuitRules"/>.</param>
+public sealed record Customizations(List<string> Hidden, List<CustomApp> Custom, Dictionary<string, string> ProcessNames,
+    Dictionary<string, bool>? Quit = null)
 {
     public const string FileName = "custom.json";
 
@@ -35,4 +37,19 @@ public sealed record Customizations(List<string> Hidden, List<CustomApp> Custom,
             ? null
             : "That file or folder does not exist, and it is not a web or app address.";
     }
+}
+
+/// <summary>Closing a window leaves some apps running in the tray. For these, close also ends the program.</summary>
+public static class QuitRules
+{
+    /// <summary>Only a program of its own can be quit: not Store apps, addresses or folders, and never the desktop.</summary>
+    public static bool CanQuit(string target) => target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        && !Path.GetFileName(target).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase);
+
+    public static bool ByDefault(string parsingName, string target) =>
+        Path.GetFileName(target).ToLowerInvariant() is "discord.exe" or "steam.exe"
+        || parsingName.Equals("com.squirrel.Discord.Discord", StringComparison.OrdinalIgnoreCase);
+
+    public static bool Applies(Customizations user, string id, string parsingName, string target) =>
+        CanQuit(target) && (user.Quit != null && user.Quit.TryGetValue(id, out var chosen) ? chosen : ByDefault(parsingName, target));
 }

@@ -26,7 +26,7 @@ public sealed partial class Actions(Catalogue catalogue)
     private static partial int ShellExecuteEx(ref ShellExecuteInfo info);
 
     /// <summary>Never force-closed: closing these would take the desktop or other apps' windows with them.</summary>
-    private static readonly string[] Protected = ["explorer", "applicationframehost", "QuickStarts.Agent", "QuickStarts.Service"];
+    private static readonly string[] Protected = ["explorer", "applicationframehost", "QuickStarts", "QuickStarts.Agent", "QuickStarts.Service"];
 
     private List<OpenWindow> WindowsOf(AppEntryInfo app, List<OpenWindow> open) =>
         open.Where(w => AppMatcher.Matches(app.ParsingName, app.Target, w.WindowAppId, w.ProcessAppId, w.ExePath, app.ProcessName)).ToList();
@@ -36,6 +36,8 @@ public sealed partial class Actions(Catalogue catalogue)
         var open = Windows.List();
         return catalogue.Entries(refresh).Where(e => WindowsOf(e.Value, open).Count > 0).Select(e => e.Key).ToHashSet();
     }
+
+    public bool IsOpen(string id) => catalogue.Entries(false).TryGetValue(id, out var app) && WindowsOf(app, Windows.List()).Count > 0;
 
     /// <returns>"started", "focused", "notFocused" (open, but Windows would not bring it forward), or null for an unknown id or a launch Windows rejected.</returns>
     public string? Start(string id)
@@ -78,12 +80,15 @@ public sealed partial class Actions(Catalogue catalogue)
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
     }
 
-    /// <returns>"closed", "stillOpen", "elevated", "notRunning", or null for an unknown id.</returns>
+    /// <returns>"closed", "stillOpen", "elevated", "notRunning", "gameRunning", or null for an unknown id.</returns>
     public string? Close(string id, bool force)
     {
         if (!catalogue.Entries().TryGetValue(id, out var app)) return null;
         var windows = WindowsOf(app, Windows.List());
-        if (windows.Count == 0) return "notRunning";
+        // Quitting Steam would take a running game with it.
+        if (app.Quit && !force && IsSteam(app) && SteamGameRunning() && ProcessesOf(app).Count > 0) return "gameRunning";
+        // An app already in the tray has no window left to close, only the program to quit.
+        if (windows.Count == 0) return app.Quit && ProcessesOf(app).Count > 0 ? Quit(app) : "notRunning";
 
         if (force)
         {
@@ -101,17 +106,55 @@ public sealed partial class Actions(Catalogue catalogue)
         while (waited.Elapsed < TimeSpan.FromSeconds(4))
         {
             Thread.Sleep(200);
-            if (WindowsOf(app, Windows.List()).Count == 0) return "closed";
+            // Only once every window has gone: one asking about unsaved work keeps the program running.
+            if (WindowsOf(app, Windows.List()).Count == 0) return app.Quit ? Quit(app) : "closed";
         }
         return "stillOpen";
     }
 
-    private static bool Kill(uint pid)
+    private static List<uint> ProcessesOf(AppEntryInfo app) => Windows.Processes()
+        .Where(p => p.Id != Environment.ProcessId && AppMatcher.Matches(app.ParsingName, app.Target, "", p.AppId, p.Exe, app.ProcessName))
+        .Select(p => p.Id).ToList();
+
+    private static bool IsSteam(AppEntryInfo app) => Path.GetFileName(app.Target).Equals("steam.exe", StringComparison.OrdinalIgnoreCase);
+
+    private static bool SteamGameRunning() =>
+        Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "RunningAppID", 0) is int id && id != 0;
+
+    private static bool Exited(AppEntryInfo app, TimeSpan within)
+    {
+        var waited = Stopwatch.StartNew();
+        while (ProcessesOf(app).Count > 0)
+        {
+            if (waited.Elapsed > within) return false;
+            Thread.Sleep(250);
+        }
+        return true;
+    }
+
+    /// <summary>Ends what closing the window left running. Only the app's own processes: what it started stays open.</summary>
+    private static string Quit(AppEntryInfo app)
+    {
+        if (IsSteam(app))
+        {
+            // Steam has a polite way out, which lets it save its state.
+            if (!Open(new CustomApp("", "", app.Target, "-shutdown"))) return "stillOpen";
+            return Exited(app, TimeSpan.FromSeconds(20)) ? "closed" : "stillOpen";
+        }
+        // Give it a moment to leave by itself before ending it.
+        if (Exited(app, TimeSpan.FromSeconds(2))) return "closed";
+        var refused = false;
+        foreach (var pid in ProcessesOf(app)) refused |= !Kill(pid, tree: false);
+        if (Exited(app, TimeSpan.FromSeconds(3))) return "closed";
+        return refused ? "elevated" : "stillOpen";
+    }
+
+    private static bool Kill(uint pid, bool tree = true)
     {
         try
         {
             using var process = Process.GetProcessById((int)pid);
-            if (!Protected.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase)) process.Kill(entireProcessTree: true);
+            if (!Protected.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase)) process.Kill(entireProcessTree: tree);
             return true;
         }
         catch (ArgumentException) { return true; }   // already gone

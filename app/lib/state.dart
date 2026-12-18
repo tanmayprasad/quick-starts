@@ -44,6 +44,19 @@ class AppState extends ChangeNotifier {
   PcLink link = PcLink.loading;
   PairedPc? pc;
   List<PcApp> apps = const [];
+  List<PcGroup> groups = const [];
+
+  /// Groups being started or closed now.
+  final Set<String> busyGroups = {};
+
+  /// The PC's mark for its lists as last loaded.
+  String? _revision;
+
+  /// The apps of [group] that the PC lists, in the group's order.
+  List<PcApp> appsOf(PcGroup group) {
+    final byId = {for (final a in apps) a.id: a};
+    return [for (final id in group.appIds) ?byId[id]];
+  }
 
   /// Why the phone is not paired, when there is something to say.
   String? notice;
@@ -113,10 +126,20 @@ class AppState extends ChangeNotifier {
       final api = _connector(current, host);
       try {
         final session = await api.session();
-        final list = session == 'signedOut' ? const <PcApp>[] : await api.apps();
+        var list = const <PcApp>[];
+        var made = const <PcGroup>[];
+        String? revision;
+        if (session != 'signedOut') {
+          // The mark first: a change made while loading then shows as a new one.
+          (_, revision) = await api.running();
+          list = await api.apps();
+          made = await api.groups();
+        }
         _api?.close();
         _api = api;
         apps = list;
+        groups = made;
+        _revision = revision;
         if (current.hosts.first != host) {
           pc = current.preferring(host);
           await _storage.write(jsonEncode(pc!.toJson()));
@@ -142,7 +165,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// How often the open apps are checked while the app is on screen.
-  static const watchEvery = Duration(seconds: 3);
+  static const watchEvery = Duration(seconds: 2);
   Timer? _watch;
   bool _checking = false;
 
@@ -162,7 +185,9 @@ class AppState extends ChangeNotifier {
     if (_checking || api == null || link != PcLink.online) return;
     _checking = true;
     try {
-      final open = await api.running();
+      final (open, revision) = await api.running();
+      // Something was added, hidden, pinned or grouped on the PC: load the lists again.
+      if (revision != _revision) return await refresh();
       if (apps.every((a) => a.running == open.contains(a.id))) return;
       apps = [for (final a in apps) a.withRunning(open.contains(a.id))];
       notifyListeners();
@@ -203,6 +228,17 @@ class AppState extends ChangeNotifier {
 
   Future<(String, String?)> act(PcApp app, String actionId) => _act((api) => api.act(app.id, actionId));
 
+  Future<List<GroupResult>> runGroup(PcGroup group, {bool close = false}) async {
+    if (!busyGroups.add(group.id)) throw PcError(409, 'busy', 'That group is already being started or closed.');
+    notifyListeners();
+    try {
+      return await _act((api) => api.runGroup(group.id, close: close));
+    } finally {
+      busyGroups.remove(group.id);
+      notifyListeners();
+    }
+  }
+
   Future<void> setPinned(PcApp app, bool pinned) => _act((api) => api.setPinned(app.id, pinned));
 
   /// Runs an action on the PC and then reloads, so running dots and pins match it. Throws [PcError] with a message.
@@ -235,6 +271,8 @@ class AppState extends ChangeNotifier {
     this.notice = notice;
     pc = null;
     apps = const [];
+    groups = const [];
+    _revision = null;
     _icons.clear();
     _api?.close();
     _api = null;

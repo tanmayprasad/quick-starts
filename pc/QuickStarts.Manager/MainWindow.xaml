@@ -113,6 +113,19 @@
                         </Border>
                     </DockPanel>
 
+                    <!-- Groups -->
+                    <DockPanel x:Name="GroupsPage" Visibility="Collapsed">
+                        <TextBlock DockPanel.Dock="Top" Text="Groups" FontSize="28" FontWeight="Bold" Margin="0,0,0,14" Width="620" HorizontalAlignment="Center"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel Margin="0,0,0,100" HorizontalAlignment="Center" Width="620">
+                                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12" Text="A group starts several apps with one tap on the phone, in the order you choose. Hold it on the phone to close them all."/>
+                                <TextBlock x:Name="NoGroups" Style="{StaticResource Note}" Margin="0,0,0,12" Text="No groups yet."/>
+                                <StackPanel x:Name="GroupList"/>
+                                <Button Style="{StaticResource Primary}" HorizontalAlignment="Left" Content="New group" Click="OnNewGroup"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+
                     <!-- Phones -->
                     <DockPanel x:Name="PhonesPage" Visibility="Collapsed">
                         <TextBlock DockPanel.Dock="Top" Text="Phones" FontSize="28" FontWeight="Bold" Margin="0,0,0,14"/>
@@ -200,6 +213,8 @@
                                         <TextBlock Style="{StaticResource Note}" Text="Switch off On phone on the Apps page. A hidden app cannot be started from the phone either."/>
                                         <TextBlock Text="Add your own" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
                                         <TextBlock Style="{StaticResource Note}" Text="Add custom app, or drag a program, shortcut or folder onto this window. Web addresses work too."/>
+                                        <TextBlock Text="Start several at once" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Make a group on the Groups page. It appears above the apps on the phone."/>
                                         <TextBlock Text="Stop remote control for a while" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
                                         <TextBlock Style="{StaticResource Note}" Text="Turn off Allow remote control in Settings, or use the tray icon's menu."/>
                                     </StackPanel>
@@ -213,6 +228,8 @@
                                         <TextBlock Style="{StaticResource Note}" Text="A sleeping PC cannot be reached. Laptops with Modern Standby cannot be woken from the phone."/>
                                         <TextBlock Text="An app will not close" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
                                         <TextBlock Style="{StaticResource Note}" Text="It may be waiting for you to save. Apps running as administrator must be closed on the PC."/>
+                                        <TextBlock Text="An app stays in the tray" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Open Edit for it and turn on Quit completely when closed, under Advanced. Discord and Steam have it on already."/>
                                         <TextBlock Text="An app never shows as open" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
                                         <TextBlock Style="{StaticResource Note}" Text="If it starts through a launcher, open Edit and fill in its program name under Advanced."/>
                                     </StackPanel>

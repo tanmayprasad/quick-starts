@@ -83,11 +83,22 @@ public static class Api
             return reply?.Apps is { } apps ? Results.Json(apps, Json.Default.ListAppInfo) : NotSignedIn();
         });
 
-        app.MapGet("/api/v1/running", async (CancellationToken ct) =>
+        app.MapGet("/api/v1/running", async (HttpContext context, CancellationToken ct) =>
         {
             var reply = await s.Agent.SendAsync(new IpcRequest("running"), ct);
-            return reply?.Ids is { } ids ? Results.Json(ids, Json.Default.ListString) : NotSignedIn();
+            if (reply?.Ids is not { } ids) return NotSignedIn();
+            if (reply.Data is { } revision) context.Response.Headers["X-Revision"] = revision;
+            return Results.Json(ids, Json.Default.ListString);
         });
+
+        app.MapGet("/api/v1/groups", async (CancellationToken ct) =>
+        {
+            var reply = await s.Agent.SendAsync(new IpcRequest("groups"), ct);
+            return reply?.Groups is { } groups ? Results.Json(groups, Json.Default.ListGroupInfo) : NotSignedIn();
+        });
+
+        app.MapPost("/api/v1/groups/{id}/start", (string id, CancellationToken ct) => Group(s, id, close: false, ct));
+        app.MapPost("/api/v1/groups/{id}/close", (string id, CancellationToken ct) => Group(s, id, close: true, ct));
 
         app.MapGet("/api/v1/apps/{id}/icon", async (string id, CancellationToken ct) =>
         {
@@ -127,6 +138,16 @@ public static class Api
         });
 
         return app;
+    }
+
+    private static async Task<IResult> Group(ApiServices s, string id, bool close, CancellationToken ct)
+    {
+        var reply = await s.Agent.SendAsync(new IpcRequest("group", id, close), ct);
+        if (reply == null) return NotSignedIn();
+        if (reply.Results is { } results) return Results.Json(results, Json.Default.ListGroupResult);
+        return reply.Message == "busy"
+            ? Problem(409, "busy", "That group is already being started or closed.")
+            : Problem(404, "unknownGroup", "This group is not on the PC any more.");
     }
 
     private static IResult Outcome(IpcReply? reply, string failure) =>

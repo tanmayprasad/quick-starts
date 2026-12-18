@@ -32,7 +32,9 @@ public sealed record IpcReply(
     byte[]? Bytes = null,
     Panel? Panel = null,
     string? Message = null,
-    List<string>? Ids = null);
+    List<string>? Ids = null,
+    List<GroupInfo>? Groups = null,
+    List<GroupResult>? Results = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(List<AppInfo>))]
@@ -55,4 +57,7 @@ public sealed record IpcReply(
 [JsonSerializable(typeof(ActionOutcome))]
 [JsonSerializable(typeof(List<InstalledPlugin>))]
 [JsonSerializable(typeof(Identity))]
+[JsonSerializable(typeof(List<AppGroup>))]
+[JsonSerializable(typeof(List<GroupInfo>))]
+[JsonSerializable(typeof(List<GroupResult>))]
 public sealed partial class Json : JsonSerializerContext;

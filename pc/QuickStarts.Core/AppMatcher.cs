@@ -24,14 +24,30 @@ public static class AppMatcher
         if (processName.Length > 0 && Same(Path.GetFileNameWithoutExtension(exePath), Path.GetFileNameWithoutExtension(processName))) return true;
         if (IsHelper(target, exePath)) return true;
         // An entry the user added is known only by its program.
-        if (parsingName.StartsWith(CustomPrefix, StringComparison.Ordinal)) return exePath.Length > 0 && Same(exePath, target);
+        if (parsingName.StartsWith(CustomPrefix, StringComparison.Ordinal)) return exePath.Length > 0 && (Same(exePath, target) || IsVersioned(parsingName, target, exePath));
         // A window that says which app it is, is believed: one program can host several apps (browser web apps).
         if (windowId.Length > 0) return Same(windowId, parsingName);
         if (processId.Length > 0) return Same(processId, parsingName);
         if (exePath.Length == 0) return false;
         // Folder windows carry no id, and the File Explorer entry names no program.
         if (Same(parsingName, "Microsoft.Windows.Explorer")) return exePath.EndsWith(@"\explorer.exe", StringComparison.OrdinalIgnoreCase);
-        return Same(exePath, target) || Same(exePath, parsingName);
+        return Same(exePath, target) || Same(exePath, parsingName) || IsVersioned(parsingName, target, exePath);
+    }
+
+    /// <summary>
+    /// Self-updating installs (Discord, Slack and others) keep each version in <c>app-1.2.3</c> under the folder their
+    /// shortcut points to, and run from there.
+    /// </summary>
+    private static bool IsVersioned(string parsingName, string target, string exePath)
+    {
+        var version = Path.GetDirectoryName(exePath);
+        var name = Path.GetFileName(version);
+        if (name is not { Length: > 4 } || !name.StartsWith("app-", StringComparison.OrdinalIgnoreCase) || !char.IsAsciiDigit(name[4])) return false;
+        if (Path.GetDirectoryName(target) is not { Length: > 0 } root || !Same(Path.GetDirectoryName(version)!, root)) return false;
+        if (Same(Path.GetFileName(exePath), Path.GetFileName(target))) return true;
+        // A shortcut to the updater names the program only in the app's id.
+        return Same(Path.GetFileName(target), "Update.exe") && parsingName.StartsWith("com.squirrel.", StringComparison.OrdinalIgnoreCase)
+            && parsingName.EndsWith("." + Path.GetFileNameWithoutExtension(exePath), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

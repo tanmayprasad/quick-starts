@@ -32,6 +32,9 @@ class FakePc {
   final Set<String> running = {};
   final Set<String> pinned = {};
   final List<String> calls = [];
+  String revision = 'r1';
+  final List<PcGroup> groups = [];
+  List<GroupResult>? groupResults;
   String closeResult = 'closed';
 
   /// Ids of apps with a plugin, and the panel it offers.
@@ -92,10 +95,21 @@ class FakeApi implements PcApi {
   }
 
   @override
-  Future<Set<String>> running() async {
+  Future<(Set<String>, String?)> running() async {
     if (!pc.reachable) throw const SocketException('unreachable');
     pc.checks++;
-    return {...pc.running};
+    return ({...pc.running}, pc.revision);
+  }
+
+  @override
+  Future<List<PcGroup>> groups() async => [...pc.groups];
+
+  @override
+  Future<List<GroupResult>> runGroup(String id, {required bool close}) async {
+    pc.calls.add('group $id close=$close');
+    final ids = pc.groups.firstWhere((g) => g.id == id).appIds;
+    close ? pc.running.removeAll(ids) : pc.running.addAll(ids);
+    return pc.groupResults ?? [for (final i in ids) GroupResult(name: i, result: close ? 'closed' : 'started')];
   }
 
   @override

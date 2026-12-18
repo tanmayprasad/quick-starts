@@ -34,6 +34,9 @@
                     <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12"
                                Text="The folder the program works in. Empty means the folder the program is in."/>
                 </StackPanel>
+                <CheckBox x:Name="QuitBox" Content="_Quit completely when closed" Foreground="{DynamicResource Text}"/>
+                <TextBlock x:Name="QuitNote" Style="{StaticResource Note}" Margin="0,0,0,12"
+                           Text="For programs that stay in the tray after their window closes. Closing then ends calls and downloads."/>
                 <Label Content="_Program name while running" Target="{Binding ElementName=ProcessBox}" Foreground="{DynamicResource Text}" Padding="0"/>
                 <TextBox x:Name="ProcessBox" Margin="0,4,0,4"/>
                 <TextBlock Style="{StaticResource Note}"

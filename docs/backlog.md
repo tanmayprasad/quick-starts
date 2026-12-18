@@ -87,8 +87,12 @@ Separate programs that add choices for one app. Design and research: `plugins.md
 
 ## Sprint 5: running and groups
 
-- [ ] 5.1 See open apps, updated within 2 seconds; switch to or close them.
-- [ ] 5.2 Create groups on the PC; start or close them from the phone with a result per app.
+- [~] 5.1 See open apps, updated within 2 seconds; switch to or close them.
+- [x] 5.2 Create groups on the PC; start or close them from the phone with a result per app.
+- [~] 5.3 Changes made on the PC reach the phone by themselves.
+- [x] 5.4 Closing quits tray apps (Discord, Steam; a choice per app), and self-updating installs are recognised as open.
+
+`[~]`: built, tested and passing the end-to-end check; waiting for your check on the phone. Live changes use a revision on the existing two-second check instead of a WebSocket, so the PC holds no open connection.
 
 ## Sprint 6: power
 

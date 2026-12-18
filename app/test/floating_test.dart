@@ -22,7 +22,7 @@ void main() {
     await phone(tester);
     await tester.tap(find.byTooltip('Running'));
     await tester.pumpAndSettle();
-    expect(find.text('Running apps'), findsOneWidget);
+    expect(find.text('Nothing is open'), findsOneWidget);
   });
 
   testWidgets('bar shrinks on scroll down and returns on scroll up', (tester) async {

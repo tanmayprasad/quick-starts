@@ -18,7 +18,10 @@ internal sealed class FakeAgent : IAgent
             "apps" => new IpcReply(true, Apps: [new AppInfo("a1", "Atlas Browser", "desktop", "h1")]),
             "start" => request.Arg == "a1" ? new IpcReply(true, Data: "started") : new IpcReply(false),
             "close" => new IpcReply(true, Data: request.Flag ? "closed" : "stillOpen"),
-            "running" => new IpcReply(true, Ids: ["a1"]),
+            "running" => new IpcReply(true, Ids: ["a1"], Data: "r1"),
+            "groups" => new IpcReply(true, Groups: [new GroupInfo("g1", "Work", ["a1"])]),
+            "group" => request.Arg == "g1" ? new IpcReply(true, Results: [new GroupResult("a1", "Atlas Browser", request.Flag ? "closed" : "started")])
+                : request.Arg == "busy" ? new IpcReply(false, Message: "busy") : new IpcReply(false),
             "pin" => new IpcReply(request.Arg == "a1"),
             "panel" => request.Arg == "a1"
                 ? new IpcReply(true, Panel: new QuickStarts.Core.Plugins.Panel("Choose", [new QuickStarts.Core.Plugins.PanelItem("choice", "x", "X")]))
@@ -80,6 +83,7 @@ public sealed class ApiTests : IAsyncLifetime
     [Theory]
     [InlineData("/api/v1/status")]
     [InlineData("/api/v1/running")]
+    [InlineData("/api/v1/groups")]
     [InlineData("/api/v1/apps")]
     [InlineData("/api/v1/apps/a1/icon")]
     public async Task Unpaired_phone_is_refused(string path)
@@ -122,11 +126,33 @@ public sealed class ApiTests : IAsyncLifetime
     [InlineData("POST", "/api/v1/apps/a1/start")]
     [InlineData("POST", "/api/v1/apps/a1/close")]
     [InlineData("PUT", "/api/v1/apps/a1/pin")]
+    [InlineData("POST", "/api/v1/groups/g1/start")]
+    [InlineData("POST", "/api/v1/groups/g1/close")]
     public async Task Actions_need_pairing(string method, string path)
     {
         var response = await _client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { force = true }) });
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Empty(_agent.Requests);
+    }
+
+    [Fact]
+    public async Task Groups_are_listed_started_and_closed()
+    {
+        await PairAsync();
+        Assert.Equal("Work", Assert.Single((await _client.GetFromJsonAsync<List<GroupInfo>>("/api/v1/groups"))!).Name);
+        var start = await _client.PostAsync("/api/v1/groups/g1/start", null);
+        Assert.Equal("started", Assert.Single((await start.Content.ReadFromJsonAsync<List<GroupResult>>())!).Result);
+        var close = await _client.PostAsync("/api/v1/groups/g1/close", null);
+        Assert.Equal("closed", Assert.Single((await close.Content.ReadFromJsonAsync<List<GroupResult>>())!).Result);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.PostAsync("/api/v1/groups/busy/start", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsync("/api/v1/groups/zz/start", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Open_apps_come_with_the_revision_of_the_PCs_lists()
+    {
+        await PairAsync();
+        Assert.Equal("r1", (await _client.GetAsync("/api/v1/running")).Headers.GetValues("X-Revision").Single());
     }
 
     [Fact]

@@ -6,6 +6,7 @@ import '../pc/client.dart';
 import '../state.dart';
 import 'app_actions.dart';
 import 'common.dart';
+import 'groups.dart';
 
 const _tileColours = [
   Color(0xFF2563EB), Color(0xFFB45309), Color(0xFFBE185D), Color(0xFF0F766E),
@@ -19,33 +20,37 @@ class AppsPage extends StatelessWidget {
   final VoidCallback onWake;
 
   @override
-  Widget build(BuildContext context) {
-    final name = state.pc!.name;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      PcHeader(state),
-      Expanded(
-        child: switch (state.link) {
-          PcLink.online when state.apps.isEmpty => Message(
-              icon: Icons.apps_rounded, title: 'No apps found', text: 'The PC has not reported any apps yet.', primary: ('Try again', state.refresh)),
-          PcLink.online => RefreshIndicator(onRefresh: state.refresh, child: _Grid(state)),
-          PcLink.signedOut => Message(
-              icon: Icons.lock_rounded, title: 'Nobody is signed in', text: 'Sign in on $name to see its apps.', primary: ('Try again', state.refresh)),
-          PcLink.paused => Message(
-              icon: Icons.pause_circle_rounded,
-              title: 'Remote control is paused',
-              text: 'Resume it from the Quick Starts tray icon on $name.',
-              primary: ('Try again', state.refresh)),
-          PcLink.offline => Message(
-              icon: Icons.wifi_off_rounded,
-              title: '$name is offline',
-              text: 'It may be asleep, or this phone is on a different network.',
-              primary: ('Wake PC', onWake),
-              secondary: ('Try again', state.refresh)),
-          _ => Message(icon: Icons.computer_rounded, title: 'Connecting', text: 'Looking for $name.', busy: true),
-        },
-      ),
-    ]);
-  }
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PcHeader(state),
+        Expanded(
+          child: linkMessage(state, onWake) ??
+              (state.apps.isEmpty
+                  ? Message(icon: Icons.apps_rounded, title: 'No apps found', text: 'The PC has not reported any apps yet.', primary: ('Try again', state.refresh))
+                  : RefreshIndicator(onRefresh: state.refresh, child: _Grid(state))),
+        ),
+      ]);
+}
+
+/// What to show instead of a list when the PC cannot be used; null while it is online.
+Widget? linkMessage(AppState state, VoidCallback onWake) {
+  final name = state.pc!.name;
+  return switch (state.link) {
+    PcLink.online => null,
+    PcLink.signedOut =>
+      Message(icon: Icons.lock_rounded, title: 'Nobody is signed in', text: 'Sign in on $name to see its apps.', primary: ('Try again', state.refresh)),
+    PcLink.paused => Message(
+        icon: Icons.pause_circle_rounded,
+        title: 'Remote control is paused',
+        text: 'Resume it from the Quick Starts tray icon on $name.',
+        primary: ('Try again', state.refresh)),
+    PcLink.offline => Message(
+        icon: Icons.wifi_off_rounded,
+        title: '$name is offline',
+        text: 'It may be asleep, or this phone is on a different network.',
+        primary: ('Wake PC', onWake),
+        secondary: ('Try again', state.refresh)),
+    _ => Message(icon: Icons.computer_rounded, title: 'Connecting', text: 'Looking for $name.', busy: true),
+  };
 }
 
 class PcHeader extends StatelessWidget {
@@ -101,6 +106,7 @@ class _Grid extends StatelessWidget {
         );
 
     return CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
+      if (state.groups.isNotEmpty) SliverToBoxAdapter(child: GroupRow(state, screen: context)),
       if (pinned.isNotEmpty) ...[heading('Pinned'), grid(pinned)],
       if (open.isNotEmpty) ...[heading('Open'), grid(open)],
       // Every app keeps its place here, whatever is shown above.

@@ -84,6 +84,21 @@ public static unsafe partial class Windows
         return result;
     }
 
+    /// <summary>Every process that can be looked at, with or without a window.</summary>
+    public static List<(uint Id, string AppId, string Exe)> Processes()
+    {
+        var result = new List<(uint, string, string)>();
+        foreach (var process in System.Diagnostics.Process.GetProcesses())
+        {
+            using (process)
+            {
+                var (appId, exe) = Describe((uint)process.Id);
+                if (exe.Length > 0) result.Add(((uint)process.Id, appId, exe));
+            }
+        }
+        return result;
+    }
+
     private static bool OnTaskbar(nint window)
     {
         const int exStyle = -20;

@@ -7,6 +7,7 @@ import 'about_screen.dart';
 import 'app_actions.dart';
 import 'apps_page.dart';
 import 'common.dart';
+import 'running_page.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell(this.state, {super.key});
@@ -63,7 +64,7 @@ class _HomeShellState extends State<HomeShell> {
           bottom: false,
           child: switch (_tab) {
             0 => AppsPage(state, onWake: _wake),
-            1 => const Message(icon: Icons.web_asset_rounded, title: 'Running apps', text: 'This arrives in a later sprint.'),
+            1 => RunningPage(state, onWake: _wake),
             _ => _PcPage(state, onWake: _wake),
           },
         ),

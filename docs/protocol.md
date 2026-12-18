@@ -2,7 +2,7 @@
 
 The single source of truth for phone ↔ PC. Change it in the same commit as the code.
 
-**Built so far (Sprint 1):** `pair`, `status`, `apps`, `apps/{id}/icon`, `start`, `close`, `pin`. The rest is planned.
+**Built:** `pair`, `status`, `apps`, `running`, `apps/{id}/icon`, `start`, `close`, `pin`, `panel`, `groups`. The rest is planned.
 
 ## Transport
 
@@ -28,24 +28,22 @@ Hidden apps are not listed and cannot be started or closed. While remote control
 |---|---|---|
 | `GET /api/v1/status` | | `{ name, id, session: "active"｜"signedOut" }` (`locked` and `remotePaused` come later) |
 | `GET /api/v1/apps` | | `[{ id, name, kind: "desktop"｜"store"｜"custom", iconHash }]` plus `pinned`, `running` |
-| `GET /api/v1/running` | | ids of the apps with a window; asked every 3 s while the phone app is on screen |
+| `GET /api/v1/running` | | ids of the apps with a window; asked every 2 s while the phone app is on screen. Header `X-Revision` changes when the PC's apps, pins or groups do, and the phone then reloads them |
 | `GET /api/v1/apps/{id}/icon` | | PNG, cacheable by `iconHash` |
 | `POST /api/v1/apps/{id}/start` | | `{ result: "started"｜"focused"｜"notFocused" }` |
-| `POST /api/v1/apps/{id}/close` | `{ force }` | `{ result: "closed"｜"stillOpen"｜"elevated"｜"notRunning" }` |
+| `POST /api/v1/apps/{id}/close` | `{ force }` | `{ result: "closed"｜"stillOpen"｜"elevated"｜"notRunning"｜"gameRunning" }`; apps set to quit completely also end their tray program |
 | `PUT /api/v1/apps/{id}/pin` | `{ pinned }` | |
-| `GET /api/v1/windows` | | `[{ id, appId?, title, name }]` |
-| `POST /api/v1/windows/{id}/focus` | | |
-| `POST /api/v1/windows/{id}/close` | `{ force }` | as app close |
 | `GET /api/v1/groups` | | `[{ id, name, appIds[] }]` |
-| `POST /api/v1/groups/{id}/start`, `/close` | | `[{ appId, result }]` |
+| `POST /api/v1/groups/{id}/start`, `/close` | | `[{ appId, name, result, message? }]`; answers when every app has been handled. `409 busy` while the group is already running |
 | `POST /api/v1/power` | `{ action: "lock"｜"sleep"｜"restart"｜"shutdown" }` | |
 | `GET /api/v1/apps/{id}/panel?ui=1` | | a plugin's panel (`plugins.md`); apps with one have `hasPanel` |
 | `POST /api/v1/apps/{id}/panel/actions/{actionId}` | | `{ result: "started"｜"focused"｜"notFocused"｜"done", message? }` |
 | `GET /api/v1/unlock/challenge` | | `{ nonce }`, single use, 30 s |
 | `POST /api/v1/unlock` | `{ nonce, signature, key }` | `{ result }` |
-| `WS /api/v1/events` | | `status`, `appsChanged`, `runningChanged` |
 
-The phone only ever names catalogue or window IDs. It cannot send a path or command line.
+Group results: `started`, `alreadyOpen`, `done` (the plugin declined, `message` says why), `failed`, `missing` (hidden or gone); closing: `closed`, `notRunning`, `stillOpen`, `elevated`, `gameRunning`. Groups are made on the PC only. A group never force-closes.
+
+The phone only ever names catalogue or group IDs. It cannot send a path or command line.
 
 App calls while nobody is signed in return `409 notSignedIn`.
 

@@ -19,7 +19,7 @@ namespace QuickStarts.Manager;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly (string Name, string Glyph)[] Pages = [("Apps", "\uE71D"), ("Phones", "\uE8EA"), ("Plugins", "\uEA86"), ("Settings", "\uE713"), ("Help", "\uE897")];
+    private static readonly (string Name, string Glyph)[] Pages = [("Apps", "\uE71D"), ("Groups", "\uF168"), ("Phones", "\uE8EA"), ("Plugins", "\uEA86"), ("Settings", "\uE713"), ("Help", "\uE897")];
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly FileSystemWatcher _files;
     private string _page = "Apps";
@@ -134,6 +134,8 @@ public partial class MainWindow : Window
     {
         _page = page;
         AppsPage.Visibility = page == "Apps" ? Visibility.Visible : Visibility.Collapsed;
+        GroupsPage.Visibility = page == "Groups" ? Visibility.Visible : Visibility.Collapsed;
+        if (page == "Groups") ShowGroups();
         PhonesPage.Visibility = page == "Phones" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         HelpPage.Visibility = page == "Help" ? Visibility.Visible : Visibility.Collapsed;

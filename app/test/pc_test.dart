@@ -229,6 +229,72 @@ void main() {
     expect(pc.checks, greaterThan(before));
   });
 
+  const work = PcGroup(id: 'g1', name: 'Work', appIds: ['a3', 'a7']);
+
+  testWidgets('a group starts with one tap, and closes from its sheet', (tester) async {
+    final pc = FakePc()..groups.add(work);
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.text('Work'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, ['group g1 close=false']);
+    expect(find.text('Work started.'), findsOneWidget);
+
+    await tester.longPress(find.text('Work'));
+    await tester.pumpAndSettle();
+    expect(find.text('Code Desk (open), Gale Chat (open)'), findsOneWidget);
+    await tester.tap(find.text('Close all'));
+    await tester.pumpAndSettle();
+    expect(pc.calls.last, 'group g1 close=true');
+  });
+
+  testWidgets('what did not work in a group is listed', (tester) async {
+    final pc = FakePc()
+      ..groups.add(work)
+      ..groupResults = const [GroupResult(name: 'Code Desk', result: 'started'), GroupResult(name: 'Gale Chat', result: 'failed')];
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.text('Work'));
+    await tester.pumpAndSettle();
+    expect(find.text('Did not work'), findsOneWidget);
+    expect(find.text('Started'), findsOneWidget);
+  });
+
+  testWidgets('something made on the PC appears by itself', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    expect(find.text('Work'), findsNothing);
+    pc
+      ..groups.add(work)
+      ..revision = 'r2';
+    await tester.pump(AppState.watchEvery);
+    await tester.pumpAndSettle();
+    expect(find.text('Work'), findsOneWidget);
+  });
+
+  testWidgets('Running lists open apps, switches to one and closes it', (tester) async {
+    final pc = FakePc()
+      ..running.addAll(['a3', 'a7'])
+      ..withPanel.add('a3');
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.byTooltip('Running'));
+    await tester.pumpAndSettle();
+    expect(find.text('Code Desk'), findsOneWidget);
+    expect(find.text('Atlas Browser'), findsNothing);
+
+    await tester.tap(find.text('Code Desk'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, ['start a3'], reason: 'straight to its window, without the plugin asking');
+
+    await tester.tap(find.byTooltip('Close Code Desk'));
+    await tester.pumpAndSettle();
+    expect(pc.calls.last, 'close a3 force=false');
+    expect(find.text('Code Desk'), findsNothing);
+
+    await tester.drag(find.text('Gale Chat'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(pc.calls.last, 'close a7 force=false');
+    expect(find.text('Nothing is open'), findsOneWidget);
+  });
+
   testWidgets('signed out PC says so', (tester) async {
     await show(tester, await pairedState(FakePc()..sessionState = 'signedOut'));
     expect(find.text('Nobody is signed in'), findsOneWidget);

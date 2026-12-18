@@ -5,7 +5,7 @@ using QuickStarts.Core.Plugins;
 namespace QuickStarts.App;
 
 /// <summary>How to start and recognise an app. Never leaves the PC.</summary>
-public sealed record AppEntryInfo(string ParsingName, string Target, CustomApp? Custom = null, string ProcessName = "");
+public sealed record AppEntryInfo(string ParsingName, string Target, CustomApp? Custom = null, string ProcessName = "", bool Quit = false);
 
 /// <summary>The apps the scan helper found, with the user's changes on top.</summary>
 public sealed class Catalogue(string dataDir, PluginHost plugins)
@@ -48,7 +48,8 @@ public sealed class Catalogue(string dataDir, PluginHost plugins)
         {
             if (refresh || _scan == null) Refresh();
             return Visible().ToDictionary(a => a.Id, a => new AppEntryInfo(a.ParsingName, a.Target,
-                _user.Custom.Find(c => c.Id == a.Id), _user.ProcessNames.GetValueOrDefault(a.Id, "")));
+                _user.Custom.Find(c => c.Id == a.Id), _user.ProcessNames.GetValueOrDefault(a.Id, ""),
+                QuitRules.Applies(_user, a.Id, a.ParsingName, a.Target)));
         }
     }
 
@@ -75,6 +76,25 @@ public sealed class Catalogue(string dataDir, PluginHost plugins)
             return Visible().FirstOrDefault(a => a.Id == id) is { } entry ? Describe(entry) : null;
         }
     }
+
+    /// <summary>The groups with the apps the phone may see; a group left with none is not listed.</summary>
+    public List<GroupInfo> Groups()
+    {
+        lock (_gate)
+        {
+            Refresh();
+            var visible = Visible().Select(a => a.Id).ToHashSet();
+            return AppGroup.Load(dataDir)
+                .Select(g => new GroupInfo(g.Id, g.Name, g.Items.Select(i => i.AppId).Where(visible.Contains).Take(AppGroup.MaxItems).ToList()))
+                .Where(g => g.AppIds.Count > 0).ToList();
+        }
+    }
+
+    public AppGroup? Group(string id) => AppGroup.Load(dataDir).Find(g => g.Id == id);
+
+    /// <summary>Changes whenever something the phone shows changes on the PC. Only file times are read.</summary>
+    public string Revision() => string.Join('.', new[] { Customizations.FileName, AppGroup.FileName, ScanResult.FileName, "pins.txt" }
+        .Select(f => File.GetLastWriteTimeUtc(Path.Combine(dataDir, f)).Ticks.ToString("x")));
 
     public bool Pin(string id, bool pinned)
     {

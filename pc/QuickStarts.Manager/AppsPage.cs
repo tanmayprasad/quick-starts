@@ -164,7 +164,7 @@ public partial class MainWindow
         {
             c.Custom.Add(dialog.App);
             if (dialog.ProcessName.Length > 0) c.ProcessNames[dialog.App.Id] = dialog.ProcessName;
-            return c;
+            return WithQuit(c, dialog.App.Id, dialog.Quit);
         });
     }
 
@@ -173,7 +173,9 @@ public partial class MainWindow
         var row = Row(sender);
         var user = Customizations.Load(DataDir.Default);
         var existing = user.Custom.Find(a => a.Id == row.Id) ?? new CustomApp(row.Id, row.Name, "");
-        var dialog = new AppDialog(existing, row.IsCustom, user.ProcessNames.GetValueOrDefault(row.Id, ""), isNew: false) { Owner = this };
+        var entry = ScanResult.Load(DataDir.Default)?.Apps.Find(a => a.Id == row.Id);
+        var dialog = new AppDialog(existing, row.IsCustom, user.ProcessNames.GetValueOrDefault(row.Id, ""), isNew: false,
+            entry?.Target ?? "", entry != null && QuitRules.Applies(user, row.Id, entry.ParsingName, entry.Target)) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         Change(c =>
         {
@@ -182,8 +184,17 @@ public partial class MainWindow
             else if (at >= 0) c.Custom[at] = dialog.App;
             c.ProcessNames.Remove(row.Id);
             if (!dialog.Removed && dialog.ProcessName.Length > 0) c.ProcessNames[row.Id] = dialog.ProcessName;
-            return c;
+            if (dialog.Removed) c.Quit?.Remove(row.Id);
+            return WithQuit(c, row.Id, dialog.Removed ? null : dialog.Quit);
         });
+    }
+
+    private static Customizations WithQuit(Customizations c, string id, bool? quit)
+    {
+        if (quit is not { } chosen) return c;
+        var all = c.Quit ?? [];
+        all[id] = chosen;
+        return c with { Quit = all };
     }
 
     protected override void OnDragOver(DragEventArgs e)

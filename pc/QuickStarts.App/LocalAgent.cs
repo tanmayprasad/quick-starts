@@ -12,9 +12,25 @@ public interface IAgent
 
 public sealed class LocalAgent(Catalogue catalogue, Actions actions, PluginHost plugins) : IAgent
 {
+    private readonly GroupRunner _groups = new(new GroupActions(catalogue, actions, plugins));
+
     public Task<IpcReply?> SendAsync(IpcRequest request, CancellationToken ct = default) =>
         // Closing waits for windows and a scan waits for the helper: keep both off the request threads.
-        Task.Run<IpcReply?>(() => request.Cmd is "panel" or "action" ? PluginAsync(request) : Task.FromResult<IpcReply?>(Handle(request)), ct);
+        Task.Run<IpcReply?>(() => request.Cmd switch
+        {
+            "panel" or "action" => PluginAsync(request),
+            "group" => GroupAsync(request),
+            _ => Task.FromResult<IpcReply?>(Handle(request)),
+        }, ct);
+
+    /// <summary>Flag closes the group instead of starting it.</summary>
+    private async Task<IpcReply?> GroupAsync(IpcRequest request)
+    {
+        if (catalogue.Group(request.Arg ?? "") is not { } group) return new IpcReply(false);
+        return await _groups.RunAsync(group, request.Flag) is { } results
+            ? new IpcReply(true, Results: results)
+            : new IpcReply(false, Message: "busy");
+    }
 
     private async Task<IpcReply?> PluginAsync(IpcRequest request)
     {
@@ -48,7 +64,8 @@ public sealed class LocalAgent(Catalogue catalogue, Actions actions, PluginHost 
             {
                 "ping" => new IpcReply(true),
                 // Asked every few seconds while the phone app is on screen: windows only, no app scan.
-                "running" => new IpcReply(true, Ids: [.. actions.Running(refresh: false)]),
+                "running" => new IpcReply(true, Ids: [.. actions.Running(refresh: false)], Data: catalogue.Revision()),
+                "groups" => new IpcReply(true, Groups: catalogue.Groups()),
                 "apps" => new IpcReply(true, Apps: catalogue.Snapshot(actions.Running())),
                 "start" => Result(actions.Start(request.Arg ?? "")),
                 "close" => Result(actions.Close(request.Arg ?? "", request.Flag)),
@@ -65,4 +82,20 @@ public sealed class LocalAgent(Catalogue catalogue, Actions actions, PluginHost 
     }
 
     private static IpcReply Result(string? result) => new(result != null, Data: result);
+}
+
+internal sealed class GroupActions(Catalogue catalogue, Actions actions, PluginHost plugins) : IGroupActions
+{
+    public string? Name(string appId) => catalogue.ForPlugin(appId)?.Name;
+    public bool IsOpen(string appId) => actions.IsOpen(appId);
+    public string? Start(string appId) => actions.Start(appId);
+    public string? Close(string appId) => actions.Close(appId, force: false);
+
+    public async Task<ActionOutcome?> ChooseAsync(string appId, string actionId)
+    {
+        if (catalogue.ForPlugin(appId) is not { } app) return null;
+        // The host only accepts a choice the plugin has just offered, so ask for the panel first.
+        if (await plugins.PanelAsync(appId, app, 1) == null) return null;
+        return await plugins.ActAsync(appId, app, actionId);
+    }
 }

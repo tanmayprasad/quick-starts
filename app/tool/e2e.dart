@@ -25,8 +25,9 @@ Future<void> main(List<String> args) async {
   stdout.writeln('ICONS   all fetched in ${clock.elapsedMilliseconds} ms');
 
   clock.reset();
-  final open = await client.running();
+  final (open, revision) = await client.running();
   stdout.writeln('RUNNING ${open.length} apps open in ${clock.elapsedMilliseconds} ms; Steam: ${apps.any((a) => a.name == 'Steam' && open.contains(a.id))}');
+  stdout.writeln('GROUPS  ${(await client.groups()).length} at first, revision sent: ${revision != null}');
   final extended = apps.where((a) => a.hasPanel).toList();
   if (Platform.environment['QS_STEAM_DIR'] != null && extended.isNotEmpty) {
     clock.reset();
@@ -77,6 +78,33 @@ Future<void> main(List<String> args) async {
       stdout.writeln('CLOSE   ${app.name}: $closed, still open: $after');
       if (closed != 'closed' || after) exitCode = 1;
     }
+    // A group, written the way the manager writes it. The phone has to notice it by the revision alone.
+    if (opened.length == 2) {
+      final (_, before) = await client.running();
+      File('${Platform.environment['QUICKSTARTS_DATA_DIR']}/groups.json').writeAsStringSync(jsonEncode([
+        {
+          'id': 'ge2e',
+          'name': 'E2E Group',
+          'items': [
+            {'appId': opened[0].id, 'delaySeconds': 0},
+            {'appId': opened[1].id, 'delaySeconds': 2},
+          ],
+        }
+      ]));
+      final (_, after) = await client.running();
+      final groups = await client.groups();
+      stdout.writeln('GROUP   listed: ${groups.length == 1 && groups.first.appIds.length == 2}, revision changed: ${before != after}');
+      if (groups.length != 1 || before == after) exitCode = 1;
+      clock.reset();
+      final started = await client.runGroup('ge2e', close: false);
+      stdout.writeln('GROUP   start: ${started.map((r) => r.result).join(', ')} in ${clock.elapsedMilliseconds} ms');
+      if (started.any((r) => r.result != 'started')) exitCode = 1;
+      await Future<void>.delayed(const Duration(seconds: 3));
+      final closed = await client.runGroup('ge2e', close: true);
+      stdout.writeln('GROUP   close: ${closed.map((r) => r.result).join(', ')}');
+      if (closed.any((r) => r.result != 'closed')) exitCode = 1;
+    }
+
     // A custom app and a hidden one, written the way the manager writes them.
     final calculator = await find('Calculator');
     if (calculator != null && !(await find('Character Map'))!.running) {
