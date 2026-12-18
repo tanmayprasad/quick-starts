@@ -239,6 +239,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> power(String action) => _act((api) => api.power(action));
+
   Future<void> setPinned(PcApp app, bool pinned) => _act((api) => api.setPinned(app.id, pinned));
 
   /// Runs an action on the PC and then reloads, so running dots and pins match it. Throws [PcError] with a message.

@@ -9,6 +9,7 @@ public sealed record AppInfo(string Id, string Name, string Kind, string IconHas
 
 public sealed record CloseRequest(bool Force);
 public sealed record PinRequest(bool Pinned);
+public sealed record PowerRequest(string Action);
 public sealed record ActionResult(string Result, string? Message = null);
 
 public sealed record PairingCode(int V, string Id, string Name, string[] Hosts, int Port, string Pin, string Secret, string[] Mac);
@@ -42,6 +43,7 @@ public sealed record IpcReply(
 [JsonSerializable(typeof(PairingCode))]
 [JsonSerializable(typeof(CloseRequest))]
 [JsonSerializable(typeof(PinRequest))]
+[JsonSerializable(typeof(PowerRequest))]
 [JsonSerializable(typeof(ActionResult))]
 [JsonSerializable(typeof(PairRequest))]
 [JsonSerializable(typeof(PairResponse))]

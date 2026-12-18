@@ -91,6 +91,13 @@ public static class Api
             return Results.Json(ids, Json.Default.ListString);
         });
 
+        app.MapPost("/api/v1/power", async (PowerRequest request, CancellationToken ct) =>
+        {
+            if (request.Action is not ("lock" or "restart" or "shutdown")) return Problem(400, "unknownAction", "This PC cannot do that.");
+            var reply = await s.Agent.SendAsync(new IpcRequest("power", request.Action), ct);
+            return reply == null ? NotSignedIn() : reply.Ok ? Results.Ok() : Problem(500, "powerFailed", "Windows did not accept it.");
+        });
+
         app.MapGet("/api/v1/groups", async (CancellationToken ct) =>
         {
             var reply = await s.Agent.SendAsync(new IpcRequest("groups"), ct);

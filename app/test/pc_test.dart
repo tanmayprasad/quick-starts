@@ -295,6 +295,26 @@ void main() {
     expect(find.text('Nothing is open'), findsOneWidget);
   });
 
+  testWidgets('restart and shut down wait for confirmation', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.byTooltip('PC'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Shut down'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shut down Sample PC?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, isEmpty);
+
+    await tester.tap(find.text('Restart'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restart'));
+    await tester.pumpAndSettle();
+    expect(pc.calls, ['power restart']);
+  });
+
   testWidgets('signed out PC says so', (tester) async {
     await show(tester, await pairedState(FakePc()..sessionState = 'signedOut'));
     expect(find.text('Nobody is signed in'), findsOneWidget);

@@ -19,6 +19,7 @@ internal sealed class FakeAgent : IAgent
             "start" => request.Arg == "a1" ? new IpcReply(true, Data: "started") : new IpcReply(false),
             "close" => new IpcReply(true, Data: request.Flag ? "closed" : "stillOpen"),
             "running" => new IpcReply(true, Ids: ["a1"], Data: "r1"),
+            "power" => new IpcReply(true),
             "groups" => new IpcReply(true, Groups: [new GroupInfo("g1", "Work", ["a1"])]),
             "group" => request.Arg == "g1" ? new IpcReply(true, Results: [new GroupResult("a1", "Atlas Browser", request.Flag ? "closed" : "started")])
                 : request.Arg == "busy" ? new IpcReply(false, Message: "busy") : new IpcReply(false),
@@ -127,6 +128,7 @@ public sealed class ApiTests : IAsyncLifetime
     [InlineData("POST", "/api/v1/apps/a1/close")]
     [InlineData("PUT", "/api/v1/apps/a1/pin")]
     [InlineData("POST", "/api/v1/groups/g1/start")]
+    [InlineData("POST", "/api/v1/power")]
     [InlineData("POST", "/api/v1/groups/g1/close")]
     public async Task Actions_need_pairing(string method, string path)
     {
@@ -146,6 +148,15 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.Equal("closed", Assert.Single((await close.Content.ReadFromJsonAsync<List<GroupResult>>())!).Result);
         Assert.Equal(HttpStatusCode.Conflict, (await _client.PostAsync("/api/v1/groups/busy/start", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsync("/api/v1/groups/zz/start", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_known_power_actions_are_passed_on()
+    {
+        await PairAsync();
+        Assert.True((await _client.PostAsJsonAsync("/api/v1/power", new { action = "lock" })).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsJsonAsync("/api/v1/power", new { action = "sleep" })).StatusCode);
+        Assert.Equal([new IpcRequest("power", "lock")], _agent.Requests);
     }
 
     [Fact]

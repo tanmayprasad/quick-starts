@@ -96,7 +96,7 @@ Separate programs that add choices for one app. Design and research: `plugins.md
 
 ## Sprint 6: power
 
-- [ ] 6.1 Lock, restart, shut down with confirmation.
+- [x] 6.1 Lock, restart, shut down with confirmation.
 - [ ] 6.2 Sleep and wake (parked). Wake from Modern Standby does not work; options to try are in spikes.md.
 
 ## Sprint 7: sign in from the phone

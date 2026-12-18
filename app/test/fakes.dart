@@ -86,6 +86,9 @@ class FakeApi implements PcApi {
   Future<Uint8List> icon(String id) async => throw PcError(404, 'noIcon', 'none');
 
   @override
+  Future<void> power(String action) async => pc.calls.add('power $action');
+
+  @override
   Future<Panel> panel(String id) async => pc.panel;
 
   @override

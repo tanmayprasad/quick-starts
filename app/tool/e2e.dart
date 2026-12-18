@@ -28,6 +28,14 @@ Future<void> main(List<String> args) async {
   final (open, revision) = await client.running();
   stdout.writeln('RUNNING ${open.length} apps open in ${clock.elapsedMilliseconds} ms; Steam: ${apps.any((a) => a.name == 'Steam' && open.contains(a.id))}');
   stdout.writeln('GROUPS  ${(await client.groups()).length} at first, revision sent: ${revision != null}');
+  // Only the refusal: the real actions would lock or turn off this PC.
+  try {
+    await client.power('sleep');
+    stdout.writeln('POWER   unknown action: NOT REFUSED');
+    exitCode = 1;
+  } on PcError catch (e) {
+    stdout.writeln('POWER   unknown action refused: ${e.status}');
+  }
   final extended = apps.where((a) => a.hasPanel).toList();
   if (Platform.environment['QS_STEAM_DIR'] != null && extended.isNotEmpty) {
     clock.reset();

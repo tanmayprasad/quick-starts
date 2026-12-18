@@ -91,11 +91,47 @@ class _PcPage extends StatelessWidget {
     if (sure == true) await state.forget();
   }
 
+  /// Each is confirmed first, saying what it means for reaching the PC afterwards.
+  Future<void> _power(BuildContext context, String action, String label, String consequence) async {
+    final name = state.pc!.name;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$label $name?'),
+        content: Text(consequence),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(label)),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    try {
+      await state.power(action);
+      if (context.mounted) say(context, action == 'lock' ? '$name is locked.' : 'Sent. If something is unsaved, $name waits for you there.');
+    } on PcError catch (e) {
+      if (context.mounted) say(context, e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListView(
         children: [
           PcHeader(state),
           for (final (icon, label, run) in [
+            if (state.link == PcLink.online) ...[
+              (Icons.lock_rounded, 'Lock', () => _power(context, 'lock', 'Lock', 'Apps keep running. Sign in on the PC to use it again.')),
+              (
+                Icons.restart_alt_rounded,
+                'Restart',
+                () => _power(context, 'restart', 'Restart', 'The phone can reach it again only after you sign in on the PC.')
+              ),
+              (
+                Icons.power_settings_new_rounded,
+                'Shut down',
+                () => _power(context, 'shutdown', 'Shut down', 'You cannot turn it on again from the phone.')
+              ),
+            ],
             (Icons.wb_sunny_rounded, 'Wake PC', onWake),
             (Icons.refresh_rounded, 'Reconnect', state.refresh),
             (Icons.link_off_rounded, 'Forget this PC', () => _forget(context)),

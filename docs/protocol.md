@@ -2,7 +2,7 @@
 
 The single source of truth for phone ↔ PC. Change it in the same commit as the code.
 
-**Built:** `pair`, `status`, `apps`, `running`, `apps/{id}/icon`, `start`, `close`, `pin`, `panel`, `groups`. The rest is planned.
+**Built:** `pair`, `status`, `apps`, `running`, `apps/{id}/icon`, `start`, `close`, `pin`, `panel`, `groups`, `power`. The rest is planned.
 
 ## Transport
 
@@ -35,7 +35,7 @@ Hidden apps are not listed and cannot be started or closed. While remote control
 | `PUT /api/v1/apps/{id}/pin` | `{ pinned }` | |
 | `GET /api/v1/groups` | | `[{ id, name, appIds[] }]` |
 | `POST /api/v1/groups/{id}/start`, `/close` | | `[{ appId, name, result, message? }]`; answers when every app has been handled. `409 busy` while the group is already running |
-| `POST /api/v1/power` | `{ action: "lock"｜"sleep"｜"restart"｜"shutdown" }` | |
+| `POST /api/v1/power` | `{ action: "lock"｜"restart"｜"shutdown" }`; restart and shut down never force apps closed | |
 | `GET /api/v1/apps/{id}/panel?ui=1` | | a plugin's panel (`plugins.md`); apps with one have `hasPanel` |
 | `POST /api/v1/apps/{id}/panel/actions/{actionId}` | | `{ result: "started"｜"focused"｜"notFocused"｜"done", message? }` |
 | `GET /api/v1/unlock/challenge` | | `{ nonce }`, single use, 30 s |

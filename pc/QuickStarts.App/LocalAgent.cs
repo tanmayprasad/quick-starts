@@ -63,6 +63,7 @@ public sealed class LocalAgent(Catalogue catalogue, Actions actions, PluginHost 
             return request.Cmd switch
             {
                 "ping" => new IpcReply(true),
+                "power" => new IpcReply(Power.Run(request.Arg ?? "")),
                 // Asked every few seconds while the phone app is on screen: windows only, no app scan.
                 "running" => new IpcReply(true, Ids: [.. actions.Running(refresh: false)], Data: catalogue.Revision()),
                 "groups" => new IpcReply(true, Groups: catalogue.Groups()),

@@ -169,6 +169,9 @@ abstract class PcApi {
   Future<String> closeApp(String id, {required bool force});
   Future<void> setPinned(String id, bool pinned);
 
+  /// "lock", "restart" or "shutdown".
+  Future<void> power(String action);
+
   Future<Panel> panel(String id);
 
   /// Returns the result ("started", "focused", "notFocused" or "done") and what the plugin wants to say.
@@ -244,6 +247,9 @@ class PinnedClient implements PcApi {
 
   @override
   Future<void> setPinned(String id, bool pinned) async => _send('PUT', '/api/v1/apps/$id/pin', body: {'pinned': pinned});
+
+  @override
+  Future<void> power(String action) async => _send('POST', '/api/v1/power', body: {'action': action}, timeout: const Duration(seconds: 10));
 
   @override
   Future<Panel> panel(String id) async =>
