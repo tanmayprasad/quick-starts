@@ -26,6 +26,7 @@ public static class Api
         builder.WebHost.ConfigureKestrel(k =>
         {
             k.Limits.MaxRequestBodySize = 4 * 1024;
+            k.Limits.MaxConcurrentConnections = 64;   // a few phones use a handful; this stops one device holding thousands
             var address = loopbackOnly ? System.Net.IPAddress.Loopback : System.Net.IPAddress.Any;
             k.Listen(address, port, l => l.UseHttps(s.Identity.Certificate));
         });

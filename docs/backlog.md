@@ -109,8 +109,10 @@ Separate programs that add choices for one app. Design and research: `plugins.md
 
 ## Sprint 8: release
 
-- [ ] 8.1 Installer and uninstaller, signed APK.
-- [ ] 8.2 Accessibility and security review, user guide.
+- [~] 8.1 Installer and uninstaller, signed APK. Built; a test copy installs and uninstalls cleanly.
+- [x] 8.2 Accessibility and security review, user guide (`security-review.md`, `user-guide.md`).
+
+Sprint 7 is moved after version 1.0.
 
 ## Later (not in v1)
 
