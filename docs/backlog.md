@@ -70,7 +70,7 @@ Sprint 1 review: pairing by QR, real icons and reconnect after restart work on t
 - [x] Signed release bundle targeting Android 16; Play documents in `play/`; `scripts/release-pc.ps1`.
 - [ ] Apply the logo, then install the release build on the phone (needs one new pairing).
 - [x] Application ID `com.tmesto.quickstarts`, upload key `CN=tmesto`.
-- [ ] Repository address (needs the GitHub username).
+- [x] Repository address: github.com/tanmayprasad/quick-starts.
 
 ## Sprint 4: plugins
 

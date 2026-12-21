@@ -1,6 +1,6 @@
 # Quick Starts
 
-By tmesto.
+By tmesto. MIT licence.
 
 Start and close Windows apps from an Android phone over the home network, with running-app view, groups and power controls.
 

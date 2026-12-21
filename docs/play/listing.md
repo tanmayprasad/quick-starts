@@ -18,7 +18,7 @@ Quick Starts turns your phone into a launcher for your own Windows PC.
 • Pin favourites, search by name, and see what is open
 • Add your own programs, folders and websites on the PC
 
-**You need the free Quick Starts app for Windows on your PC.** Download it from: [GitHub releases address]
+**You need the free Quick Starts app for Windows on your PC.** Download it from: https://github.com/tanmayprasad/quick-starts/releases/latest
 
 Private by design: your phone talks only to your PC, over your home network. No account, no cloud, no ads, no tracking.
 

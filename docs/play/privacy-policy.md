@@ -2,7 +2,7 @@
 
 Published by tmesto.
 
-Effective: [date of first release]
+Effective: 2026-12-21
 
 Quick Starts lets your Android phone start and close applications on your own Windows PC over your home network.
 
@@ -27,4 +27,4 @@ Nothing. There is no account, no server operated by us, no advertising and no an
 
 ## Contact
 
-[contact address or the project's issue page]
+Questions or requests: open an issue at https://github.com/tanmayprasad/quick-starts/issues.

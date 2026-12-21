@@ -6,7 +6,7 @@ Only you can do these. Check each rule in Play Console: they change.
 1. Create a developer account (one-time fee, identity check).
 2. Create the GitHub repository, publish a Windows release (`scripts/release-pc.ps1`), and set its address in `app/lib/links.dart` and `pc/QuickStarts.Core/Links.cs`.
 3. The application ID is `com.tmesto.quickstarts`. It can never change after the first upload.
-4. Host `privacy-policy.md` at a public address (GitHub Pages works) after filling in the date and contact.
+4. Use the privacy policy's address in the public repository as the policy URL: https://github.com/tanmayprasad/quick-starts/blob/main/docs/play/privacy-policy.md (date and contact are filled in).
 5. Back up `%USERPROFILE%\.quickstarts`.
 6. `cd app; flutter build appbundle --release` and upload `build/app/outputs/bundle/release/app-release.aab`. Enrol in Play App Signing.
 
@@ -23,7 +23,7 @@ A new personal account must run a **closed test with at least 12 testers for 14 
 
 ## App access (notes for the reviewer)
 The app needs a Windows PC running Quick Starts on the same network. To test:
-1. On a Windows 10 or 11 PC, download the release from [GitHub releases address] and run `QuickStarts.exe`. Allow private networks when asked.
+1. On a Windows 10 or 11 PC, download the release from https://github.com/tanmayprasad/quick-starts/releases/latest and run `QuickStarts.exe`. Allow private networks when asked.
 2. Double-click the tray icon, open **Phones**, choose **Show pairing code**.
 3. In the Android app tap **Scan code**.
 

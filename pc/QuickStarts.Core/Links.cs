@@ -5,6 +5,6 @@ public static class Links
 {
     public const string Publisher = "tmesto";
 
-    /// <summary>The GitHub repository; empty until it exists.</summary>
-    public static readonly string Repository = "";
+    /// <summary>The GitHub repository.</summary>
+    public static readonly string Repository = "https://github.com/tanmayprasad/quick-starts";
 }

@@ -3,8 +3,8 @@ library;
 
 const publisher = 'tmesto';
 
-/// The GitHub repository, e.g. https://github.com/name/quickstarts. Empty until it exists.
-const repositoryUrl = '';
+/// The GitHub repository.
+const repositoryUrl = 'https://github.com/tanmayprasad/quick-starts';
 
 /// Where the Windows app is downloaded from.
 const windowsDownloadUrl = repositoryUrl == '' ? '' : '$repositoryUrl/releases/latest';
