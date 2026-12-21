@@ -19,7 +19,6 @@ A review of our own code by reading it, plus automated checks. It is not an inde
 | Limit | Effect |
 |---|---|
 | A paired phone has full control | Whoever holds the unlocked phone can start and close apps, restart and shut down. Remove a lost phone on the PC. |
-| **Pause remote control** is not remembered | It is off again after Quick Starts restarts. |
 | Programs are not code-signed | Windows warns on first run, and people cannot check who built a download. |
 | Plugins run with your rights | Installing one is like installing a program. |
 | Programs run as you | If you run Quick Starts as administrator, apps started from the phone are elevated too. Do not. |

@@ -10,8 +10,36 @@ namespace QuickStarts.App;
 public sealed record ApiServices(ServerIdentity Identity, DeviceStore Devices, PairingSecrets Pairing, IAgent Agent)
 {
     public Throttle Throttle { get; } = new();
+    private bool _paused;
+    private string? _pausePath;
+
+    /// <summary>When set, a pause is kept in this file, so that it survives a restart.</summary>
+    public string? PausePath
+    {
+        get => _pausePath;
+        init
+        {
+            _pausePath = value;
+            _paused = value != null && File.Exists(value);
+        }
+    }
+
     /// <summary>Set from the tray menu: paired phones are refused until resumed.</summary>
-    public bool Paused { get; set; }
+    public bool Paused
+    {
+        get => _paused;
+        set
+        {
+            _paused = value;
+            if (_pausePath == null) return;
+            try
+            {
+                if (value) File.WriteAllText(_pausePath, "paused");
+                else File.Delete(_pausePath);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
 }
 
 /// <summary>The only network listener. Implements docs/protocol.md.</summary>

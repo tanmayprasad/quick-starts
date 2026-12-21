@@ -167,6 +167,22 @@ public sealed class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_pause_survives_a_restart()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "qs-pause-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var first = new ApiServices(_services.Identity, _services.Devices, _services.Pairing, _services.Agent) { PausePath = file };
+            Assert.False(first.Paused);
+            first.Paused = true;
+            Assert.True(new ApiServices(_services.Identity, _services.Devices, _services.Pairing, _services.Agent) { PausePath = file }.Paused);
+            first.Paused = false;
+            Assert.False(new ApiServices(_services.Identity, _services.Devices, _services.Pairing, _services.Agent) { PausePath = file }.Paused);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public async Task Paused_PC_refuses_paired_phones()
     {
         await PairAsync();

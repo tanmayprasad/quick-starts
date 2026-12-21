@@ -34,7 +34,7 @@ After a restart you must sign in on the PC before the phone can reach it. After 
 - **Plugins:** add choices for one app, such as which Steam account to start. A plugin can do anything you can do on this PC, so install only ones you trust.
 
 ## Stop remote control
-Right-click the tray icon and choose **Pause remote control**. The pause ends when Quick Starts is restarted. To stop a phone for good, open **Phones** and choose **Remove**.
+Right-click the tray icon and choose **Pause remote control**. The pause lasts until you resume it, even after a restart. To stop a phone for good, open **Phones** and choose **Remove**.
 
 ## If something does not work
 | Problem | Try |

@@ -22,7 +22,10 @@ var devices = new DeviceStore(DataDir.Default);
 var pairing = new PairingSecrets();
 var plugins = new PluginHost(new PluginStore(DataDir.Default));
 var catalogue = new Catalogue(DataDir.Default, plugins);
-var services = new ApiServices(identity, devices, pairing, new LocalAgent(catalogue, new Actions(catalogue), plugins));
+var services = new ApiServices(identity, devices, pairing, new LocalAgent(catalogue, new Actions(catalogue), plugins))
+{
+    PausePath = Path.Combine(DataDir.Default, "paused.flag"),
+};
 
 await using var web = Api.Build(services, port);
 await web.StartAsync();
