@@ -212,7 +212,7 @@ void main() {
     final storage = MemoryStorage();
     final state = await pairedState(FakePc(), storage);
     await show(tester, state);
-    await tester.tap(find.text('A–Z'));
+    await tester.tap(find.byTooltip('Sort and filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Store apps'));
     await tester.pumpAndSettle();

@@ -46,11 +46,28 @@ Tray.Run(
     },
     isPaused: () => services.Paused,
     setPaused: value => services.Paused = value,
-    exit: () => { });
+    exit: CloseManager);
 
 await exiting.CancelAsync();
 await admin;
 await web.StopAsync();
+
+// Exit means the whole of Quick Starts: the manager window, which is a program of its own, goes too.
+// Only the one beside this program, and only after asking it politely.
+static void CloseManager()
+{
+    var manager = Path.Combine(AppContext.BaseDirectory, "QuickStarts.Manager.exe");
+    foreach (var process in Process.GetProcessesByName("QuickStarts.Manager"))
+    {
+        try
+        {
+            if (!string.Equals(process.MainModule?.FileName, manager, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!process.CloseMainWindow() || !process.WaitForExit(3000)) process.Kill();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { }
+        finally { process.Dispose(); }
+    }
+}
 
 // Earlier builds started two programs at sign-in; keep the user's choice and point it at this one.
 static void UpdateStartupEntry()

@@ -59,7 +59,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // The sort and filter sheet, and the card for something not built yet.
-        await tester.tap(find.textContaining('A–Z'));
+        await tester.tap(find.byTooltip('Sort and filter'));
         await tester.pumpAndSettle();
         await check('Sort and filter');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape); // closes the sheet; its top may be under large text

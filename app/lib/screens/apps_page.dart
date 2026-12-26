@@ -170,16 +170,23 @@ class _AppsPageState extends State<AppsPage> {
           label: 'Sort and filter. Now: ${viewLabel(state.sort, state.typeFilter)}',
           button: true,
           excludeSemantics: true,
+          // Just the icon while nothing is changed, so the chips keep the room; the choice in force is spelled out.
           // Never wider than half the screen, so large text cannot push it off.
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(screen).width * 0.5),
-            child: ActionChip(
-              avatar: const Icon(Icons.tune_rounded, size: 20),
-              label: Text(viewLabel(state.sort, state.typeFilter), maxLines: 1, overflow: TextOverflow.ellipsis),
-              backgroundColor: active ? Theme.of(screen).colorScheme.secondaryContainer : null,
-              onPressed: () => _openView(screen),
-            ),
-          ),
+          child: active
+              ? ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(screen).width * 0.5),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.tune_rounded, size: 20),
+                    label: Text(viewLabel(state.sort, state.typeFilter), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    backgroundColor: Theme.of(screen).colorScheme.secondaryContainer,
+                    onPressed: () => _openView(screen),
+                  ),
+                )
+              : IconButton.outlined(
+                  tooltip: 'Sort and filter',
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: () => _openView(screen),
+                ),
         ),
       ),
     ]);
