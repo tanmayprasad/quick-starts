@@ -15,14 +15,24 @@ void main() {
   }
 
   int shownDestinations() => find.byIcon(Icons.grid_view_rounded).evaluate().length +
-      find.byIcon(Icons.web_asset_rounded).evaluate().length +
-      find.byIcon(Icons.computer_rounded).evaluate().length;
+      find.byIcon(Icons.mouse_rounded).evaluate().length +
+      find.byIcon(Icons.desktop_windows_rounded).evaluate().length;
 
-  testWidgets('switches tabs from the pill', (tester) async {
+  testWidgets('a destination that is not built yet is dimmed, says so, and explains when tapped', (tester) async {
+    final handle = tester.ensureSemantics();
     await phone(tester);
-    await tester.tap(find.byTooltip('Running'));
+    expect(find.text('Soon'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Control, coming soon'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dock, coming soon'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Control, coming soon'));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing is open'), findsOneWidget);
+    expect(find.textContaining('touchpad and keyboard'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apps'), findsNothing, reason: 'the selection did not move; the Apps screen is still showing');
+    expect(find.text('Sample PC'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('bar shrinks on scroll down and returns on scroll up', (tester) async {
@@ -76,7 +86,7 @@ void main() {
   testWidgets('every destination has a label for screen readers', (tester) async {
     final handle = tester.ensureSemantics();
     await phone(tester);
-    for (final label in ['Apps', 'Running', 'PC']) {
+    for (final label in ['Apps', 'Control, coming soon', 'Dock, coming soon']) {
       expect(find.bySemanticsLabel(label), findsWidgets);
     }
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Quick Starts extension manifest, version 2 (draft)",
+  "type": "object",
+  "required": ["id", "name", "publisher", "version", "apiVersion", "run", "contributes"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$", "maxLength": 60 },
+    "name": { "type": "string", "maxLength": 60 },
+    "publisher": { "type": "string", "maxLength": 60 },
+    "version": { "type": "string" },
+    "apiVersion": { "const": 2 },
+    "minHostVersion": { "type": "string" },
+    "run": { "type": "string", "description": "Program inside the package, relative path." },
+    "args": { "type": "array", "items": { "type": "string" } },
+    "contributes": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "appPanels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["matches"],
+            "properties": {
+              "matches": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "program": { "type": "string" },
+                    "scheme": { "type": "string" },
+                    "appId": { "type": "string" }
+                  },
+                  "minProperties": 1
+                }
+              }
+            }
+          }
+        },
+        "dockScreens": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": ["id", "title"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$", "maxLength": 40 },
+              "title": { "type": "string", "maxLength": 30 },
+              "icon": { "type": "string" },
+              "refreshSeconds": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 0 },
+              "lifetime": { "enum": ["perRequest", "whileVisible"], "default": "perRequest" }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "permissions": { "type": "array", "items": { "type": "string" } }
+  }
+}

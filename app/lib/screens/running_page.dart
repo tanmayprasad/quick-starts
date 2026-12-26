@@ -4,26 +4,19 @@ import 'package:flutter/services.dart';
 import '../pc/client.dart';
 import '../state.dart';
 import 'app_actions.dart';
-import 'apps_page.dart';
-import 'common.dart';
+import 'apps_page.dart' show AppIcon;
 
-/// What is open on the PC: tap to switch to it, close it with the button or a swipe.
-class RunningPage extends StatelessWidget {
-  const RunningPage(this.state, {super.key, required this.onWake});
+/// The apps open on the PC as rows: tap to switch to one, close it with the button or a swipe.
+/// Shown by the Open filter of the app drawer.
+class OpenList extends StatelessWidget {
+  const OpenList(this.state, this.open, {super.key});
   final AppState state;
-  final VoidCallback onWake;
+  final List<PcApp> open;
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        PcHeader(state),
-        Expanded(child: linkMessage(state, onWake) ?? _list(context)),
-      ]);
+  Widget build(BuildContext context) => _list(context);
 
   Widget _list(BuildContext screen) {
-    final open = state.apps.where((a) => a.running).toList();
-    if (open.isEmpty) {
-      return Message(icon: Icons.web_asset_off_rounded, title: 'Nothing is open', text: 'Apps you open on ${state.pc!.name} appear here.');
-    }
     final colours = Theme.of(screen).colorScheme;
     return RefreshIndicator(
       onRefresh: state.refresh,

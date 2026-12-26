@@ -61,7 +61,8 @@ public sealed class Catalogue(string dataDir, PluginHost plugins)
             Refresh();
             var active = plugins.Active();   // once, not per app: it checks the plugins' files
             return Visible().Select(a => new AppInfo(a.Id, a.Name, a.Kind, a.IconHash, Pins.Contains(a.Id), running.Contains(a.Id),
-                active.Any(p => PluginHost.Matches(p.Manifest, Describe(a))))).ToList();
+                active.Any(p => PluginHost.Matches(p.Manifest, Describe(a))),
+                CategoryRules.For(_user, a.Id, a.Name, a.Target, a.ParsingName, a.Folder))).ToList();
         }
     }
 

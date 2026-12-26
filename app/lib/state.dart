@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'pc/client.dart';
+import 'screens/filters.dart' show AppSort, appTypes;
 import 'pc/network.dart' as network;
 
 enum PcLink { loading, unpaired, connecting, online, signedOut, paused, offline }
@@ -14,6 +15,10 @@ enum PcLink { loading, unpaired, connecting, online, signedOut, paused, offline 
 abstract class PcStorage {
   Future<String?> read();
   Future<void> write(String? value);
+
+  /// How the drawer is sorted and filtered, and what was started last. Nothing secret, but kept beside the pairing.
+  Future<String?> readPrefs() async => null;
+  Future<void> writePrefs(String value) async {}
 }
 
 /// Holds the pairing, including its token, encrypted by Android.
@@ -24,6 +29,10 @@ class SecureStorage implements PcStorage {
   Future<String?> read() => _storage.read(key: _key);
   @override
   Future<void> write(String? value) => value == null ? _storage.delete(key: _key) : _storage.write(key: _key, value: value);
+  @override
+  Future<String?> readPrefs() => _storage.read(key: 'prefs');
+  @override
+  Future<void> writePrefs(String value) => _storage.write(key: 'prefs', value: value);
 }
 
 typedef Connector = PcApi Function(PairedPc pc, String host);
@@ -46,6 +55,11 @@ class AppState extends ChangeNotifier {
   List<PcApp> apps = const [];
   List<PcGroup> groups = const [];
 
+  /// The drawer's sort and type choice, and when each app was last started from this phone.
+  AppSort sort = AppSort.az;
+  String typeFilter = 'any';
+  final Map<String, int> recent = {};
+
   /// Groups being started or closed now.
   final Set<String> busyGroups = {};
 
@@ -65,7 +79,41 @@ class AppState extends ChangeNotifier {
   Future<void>? _refreshing;
   final Map<String, Future<Uint8List?>> _icons = {};
 
+  Future<void> _loadPrefs() async {
+    try {
+      final text = await _storage.readPrefs();
+      if (text == null) return;
+      final j = jsonDecode(text) as Map<String, dynamic>;
+      sort = j['sort'] == 'recent' ? AppSort.recent : AppSort.az;
+      final type = j['type'];
+      typeFilter = type is String && appTypes.containsKey(type) ? type : 'any';
+      recent
+        ..clear()
+        ..addAll({for (final e in (j['recent'] as Map<String, dynamic>? ?? {}).entries) e.key: (e.value as num).toInt()});
+    } on Object {
+      // Preferences are a convenience: start from the defaults.
+    }
+  }
+
+  Future<void> _savePrefs() async {
+    // Only the newest 200, so the list cannot grow without end.
+    final newest = (recent.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(200);
+    try {
+      await _storage.writePrefs(jsonEncode({'sort': sort.name, 'type': typeFilter, 'recent': {for (final e in newest) e.key: e.value}}));
+    } on Object {
+      // Not saved; the choice still applies until the app closes.
+    }
+  }
+
+  Future<void> setView({AppSort? sort, String? type}) async {
+    if (sort != null) this.sort = sort;
+    if (type != null && appTypes.containsKey(type)) typeFilter = type;
+    notifyListeners();
+    await _savePrefs();
+  }
+
   Future<void> load() async {
+    await _loadPrefs();
     try {
       final saved = await _storage.read();
       if (saved != null) pc = PairedPc.fromJson(jsonDecode(saved) as Map<String, dynamic>);
@@ -209,8 +257,11 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  /// Wake-on-LAN. It reaches a PC that is hibernating or off, if its firmware allows; not one in Modern Standby.
-  Future<String> start(PcApp app) => _act((api) => api.start(app.id));
+  Future<String> start(PcApp app) {
+    recent[app.id] = DateTime.now().millisecondsSinceEpoch;
+    unawaited(_savePrefs());
+    return _act((api) => api.start(app.id));
+  }
 
   Future<String> closeApp(PcApp app, {bool force = false}) => _act((api) => api.closeApp(app.id, force: force));
 
@@ -265,6 +316,7 @@ class AppState extends ChangeNotifier {
     await refresh();
   }
 
+  /// Wake-on-LAN. It reaches a PC that is hibernating or off, if its firmware allows; not one in Modern Standby.
   Future<void> wake() async {
     if (pc != null) await network.wake(pc!.mac, pc!.hosts);
   }
@@ -275,6 +327,7 @@ class AppState extends ChangeNotifier {
     apps = const [];
     groups = const [];
     _revision = null;
+    recent.clear();
     _icons.clear();
     _api?.close();
     _api = null;

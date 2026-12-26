@@ -24,6 +24,7 @@ public static class Scanner
         var found = new Dictionary<string, ScanEntry>();
         var seen = new HashSet<(string, string)>();
         var shortcutIcons = ShortcutIcons();
+        var folders = StartFolders();
         foreach (var entry in Shell.Apps())
         {
             if (!AppFilter.IsApp(entry.Name, entry.Id)) continue;
@@ -32,7 +33,8 @@ public static class Scanner
             if (target.Length > 0 && !seen.Add((entry.Name.ToLowerInvariant(), target.ToLowerInvariant()))) continue;
             var id = IdFor(entry.Id);
             var item = shortcutIcons.TryGetValue(entry.Id, out var file) && Shell.Item(file) is { } own ? own : entry.Item;
-            found[id] = new ScanEntry(id, entry.Name, entry.Id.Contains('!') ? "store" : "desktop", CacheIcon(icons, id, item), entry.Id, target);
+            found[id] = new ScanEntry(id, entry.Name, entry.Id.Contains('!') ? "store" : "desktop", CacheIcon(icons, id, item), entry.Id, target,
+                folders.GetValueOrDefault(entry.Name, ""));
         }
 
         foreach (var custom in Customizations.Load(dataDir).Custom)
@@ -53,6 +55,30 @@ public static class Scanner
         if (png == null) return "";
         if (!File.Exists(path)) File.WriteAllBytes(path, png);
         return Convert.ToHexStringLower(SHA256.HashData(png))[..16];
+    }
+
+    /// <summary>
+    /// The Start menu folder each shortcut sits in, by shortcut name; shortcuts at the top have none. If two folders hold
+    /// the same name the first found wins.
+    /// </summary>
+    private static Dictionary<string, string> StartFolders()
+    {
+        var folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        foreach (var special in new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu })
+        {
+            var root = Path.Combine(Environment.GetFolderPath(special), "Programs");
+            if (!Directory.Exists(root)) continue;
+            foreach (var path in Directory.EnumerateFiles(root, "*.*", options))
+            {
+                if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) continue;
+                var relative = Path.GetRelativePath(root, path);
+                var first = relative.Split(Path.DirectorySeparatorChar)[0];
+                if (first == relative) continue;   // not in a folder
+                folders.TryAdd(Path.GetFileNameWithoutExtension(path), first);
+            }
+        }
+        return folders;
     }
 
     /// <summary>The shell draws a blank page for address shortcuts, so take the icon their .url file names.</summary>

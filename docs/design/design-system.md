@@ -34,9 +34,9 @@ Two layers. **Content** (tiles, lists, cards) is solid and flat. **Controls** fl
 
 | Component | Phone | Windows (floating style) |
 |---|---|---|
-| Navigation | pill, 60 high, 16 from the bottom; icons for Apps, Running, PC with screen-reader labels; oval marks the selection | pill, 56 high, 20 from the bottom; icons with labels |
+| Navigation | pill, 60 high, 16 from the bottom; icons for Apps, Control, Dock with screen-reader labels; oval marks the selection; a destination not built yet is dimmed with a "Soon" mark | pill, 56 high, 20 from the bottom; icons with labels |
 | Companion button | round Search, 8 from the pill (replaces the top search field) | round Add app, 8 from the pill |
-| Header | title and status pill directly on the background, no solid app bar | title and rounded search |
+| Header | menu button, title and status pill directly on the background, no solid app bar; the menu opens the PC options drawer (no edge swipe) | title and rounded search |
 | Buttons and chips | fully rounded | fully rounded |
 | Cards | radius 24, solid | radius 16, solid |
 | Bottom sheet | floating, 12 from the edges, radius 32, dimmed backdrop | dialog |

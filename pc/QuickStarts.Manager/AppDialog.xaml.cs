@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using QuickStarts.Core;
 
@@ -15,7 +16,12 @@ public partial class AppDialog : Window
     public bool? Quit { get; private set; }
     private readonly bool _quit;
 
-    public AppDialog(CustomApp app, bool custom, string processName, bool isNew, string target = "", bool quit = false)
+    /// <summary>The category chosen here: null when left as found, "" for automatic.</summary>
+    public string? Category { get; private set; }
+    private readonly string _category;
+
+    public AppDialog(CustomApp app, bool custom, string processName, bool isNew, string target = "", bool quit = false,
+        string category = "", string automatic = "")
     {
         InitializeComponent();
         App = app;
@@ -29,6 +35,10 @@ public partial class AppDialog : Window
         ArgumentsBox.Text = app.Arguments;
         WorkBox.Text = app.WorkingDirectory;
         ProcessBox.Text = processName;
+        _category = category;
+        CategoryBox.Items.Add(new ComboBoxItem { Content = automatic.Length > 0 ? $"Automatic ({automatic})" : "Automatic", Tag = "" });
+        foreach (var (id, name) in AppCategories.All) CategoryBox.Items.Add(new ComboBoxItem { Content = name, Tag = id });
+        CategoryBox.SelectedIndex = Math.Max(0, AppCategories.All.ToList().FindIndex(c => c.Id == category) + 1);
         QuitBox.IsChecked = _quit = quit;
         // Scanned apps that are not programs (Store apps, links) cannot be quit.
         QuitBox.Visibility = QuitNote.Visibility = custom || QuitRules.CanQuit(target) ? Visibility.Visible : Visibility.Collapsed;
@@ -63,6 +73,8 @@ public partial class AppDialog : Window
         }
         ProcessName = ProcessBox.Text.Trim();
         Quit = QuitBox.IsChecked == true == _quit ? null : QuitBox.IsChecked == true;
+        var chosen = (string)((ComboBoxItem)CategoryBox.SelectedItem).Tag;
+        Category = chosen == _category ? null : chosen;
         DialogResult = true;
     }
 

@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../floating/floating.dart';
-import '../pc/client.dart';
 import '../state.dart';
-import 'about_screen.dart';
-import 'app_actions.dart';
 import 'apps_page.dart';
 import 'common.dart';
-import 'running_page.dart';
+import 'options.dart';
+import 'pc_drawer.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell(this.state, {super.key});
@@ -19,14 +17,21 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  bool _searching = false;
 
   AppState get state => widget.state;
 
+  // Control and Dock are planned (docs/backlog.md, Sprints 10 and 11): shown dimmed, with a card saying so.
   static const _destinations = [
     FloatingDestination(icon: Icons.grid_view_rounded, label: 'Apps'),
-    FloatingDestination(icon: Icons.web_asset_rounded, label: 'Running'),
-    FloatingDestination(icon: Icons.computer_rounded, label: 'PC'),
+    FloatingDestination(icon: Icons.mouse_rounded, label: 'Control', enabled: false),
+    FloatingDestination(icon: Icons.desktop_windows_rounded, label: 'Dock', enabled: false),
   ];
+
+  static const _soon = {
+    1: ('Control', 'Use the phone as a touchpad and keyboard for this PC. Planned for a later update. Everything else works as it does now.'),
+    2: ('Dock', 'Turn the phone into a dock with several screens: clock, media, volume, PC stats and your apps. Planned for a later update.'),
+  };
 
   Future<void> _wake() async {
     try {
@@ -44,135 +49,50 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _search() async {
-    final chosen = await showSearch<PcApp?>(context: context, delegate: _AppSearch(state));
-    // Started from this screen, so the message shows here after search has closed.
-    if (chosen != null && mounted) await startApp(context, state, chosen);
-  }
-
-  @override
-  Widget build(BuildContext context) => FloatingScaffold(
-        destinations: _destinations,
-        selectedIndex: _tab,
-        onSelected: (i) => setState(() => _tab = i),
-        companion: FloatingCompanion(
-          icon: Icons.search_rounded,
-          label: 'Search apps',
-          onPressed: _search,
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: switch (_tab) {
-            0 => AppsPage(state, onWake: _wake),
-            1 => RunningPage(state, onWake: _wake),
-            _ => _PcPage(state, onWake: _wake),
-          },
-        ),
-      );
-}
-
-class _PcPage extends StatelessWidget {
-  const _PcPage(this.state, {required this.onWake});
-  final AppState state;
-  final VoidCallback onWake;
-
-  Future<void> _forget(BuildContext context) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Forget this PC?'),
-        content: const Text('You will need to scan a new code to use it again. Also remove this phone on the PC.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Forget')),
-        ],
+  void _comingSoon(int index) {
+    final (title, text) = _soon[index]!;
+    showFloatingSheet<void>(
+      context,
+      builder: (sheet) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Chip(label: const Text('Soon'), backgroundColor: Theme.of(sheet).colorScheme.primary, labelStyle: TextStyle(color: Theme.of(sheet).colorScheme.onPrimary)),
+            Semantics(header: true, child: Text(title, style: Theme.of(sheet).textTheme.titleLarge)),
+          ]),
+          const SizedBox(height: 8),
+          Text(text, style: Theme.of(sheet).textTheme.bodyLarge?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () => Navigator.pop(sheet), child: const Text('Got it')),
+        ]),
       ),
     );
-    if (sure == true) await state.forget();
   }
 
-  /// Each is confirmed first, saying what it means for reaching the PC afterwards.
-  Future<void> _power(BuildContext context, String action, String label, String consequence) async {
-    final name = state.pc!.name;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('$label $name?'),
-        content: Text(consequence),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(label)),
-        ],
+  @override
+  Widget build(BuildContext context) {
+    final options = PcOptions(context, state, onWake: _wake);
+    return FloatingScaffold(
+      destinations: _destinations,
+      selectedIndex: _tab,
+      onSelected: (i) => setState(() => _tab = i),
+      onDisabled: _comingSoon,
+      drawer: PcDrawer(state, options),
+      companion: FloatingCompanion(
+        icon: Icons.search_rounded,
+        label: 'Search apps and options',
+        selected: _searching,
+        onPressed: () => setState(() => _searching = !_searching),
       ),
-    );
-    if (sure != true || !context.mounted) return;
-    try {
-      await state.power(action);
-      if (context.mounted) say(context, action == 'lock' ? '$name is locked.' : 'Sent. If something is unsaved, $name waits for you there.');
-    } on PcError catch (e) {
-      if (context.mounted) say(context, e.message);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        children: [
-          PcHeader(state),
-          for (final (icon, label, run) in [
-            if (state.link == PcLink.online) ...[
-              (Icons.lock_rounded, 'Lock', () => _power(context, 'lock', 'Lock', 'Apps keep running. Sign in on the PC to use it again.')),
-              (
-                Icons.restart_alt_rounded,
-                'Restart',
-                () => _power(context, 'restart', 'Restart', 'The phone can reach it again only after you sign in on the PC.')
-              ),
-              (
-                Icons.power_settings_new_rounded,
-                'Shut down',
-                () => _power(context, 'shutdown', 'Shut down', 'You cannot turn it on again from the phone.')
-              ),
-            ],
-            (Icons.wb_sunny_rounded, 'Wake PC', onWake),
-            (Icons.refresh_rounded, 'Reconnect', state.refresh),
-            (Icons.link_off_rounded, 'Forget this PC', () => _forget(context)),
-            (Icons.help_outline_rounded, 'About & help', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()))),
-          ])
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Card(child: ListTile(leading: Icon(icon), title: Text(label), onTap: run)),
-            ),
-          SizedBox(height: MediaQuery.paddingOf(context).bottom),
-        ],
-      );
-}
-
-class _AppSearch extends SearchDelegate<PcApp?> {
-  _AppSearch(this.state);
-  final AppState state;
-
-  @override
-  List<Widget> buildActions(BuildContext context) =>
-      [IconButton(tooltip: 'Clear', icon: const Icon(Icons.clear_rounded), onPressed: () => query = '')];
-
-  @override
-  Widget buildLeading(BuildContext context) => BackButton(onPressed: () => close(context, null));
-
-  @override
-  Widget buildResults(BuildContext context) => _matches();
-
-  @override
-  Widget buildSuggestions(BuildContext context) => _matches();
-
-  Widget _matches() {
-    final found = state.apps.where((PcApp a) => a.name.toLowerCase().contains(query.trim().toLowerCase())).toList();
-    if (found.isEmpty) return Center(child: Text(state.apps.isEmpty ? 'Connect to the PC to search its apps.' : 'No app by that name.'));
-    return ListView.builder(
-      itemCount: found.length,
-      itemBuilder: (context, i) => ListTile(
-        leading: AppIcon(state, found[i], size: 40),
-        title: Text(found[i].name),
-        onTap: () => close(context, found[i]),
-        onLongPress: () => showAppSheet(context, state, found[i]),
+      body: SafeArea(
+        bottom: false,
+        child: AppsPage(
+          state,
+          onWake: _wake,
+          options: options,
+          searching: _searching,
+          onCloseSearch: () => setState(() => _searching = false),
+        ),
       ),
     );
   }

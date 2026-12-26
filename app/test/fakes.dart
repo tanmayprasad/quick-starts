@@ -11,12 +11,21 @@ const sampleApps = [
   'Prism Editor', 'Quill Reader', 'River Radio', 'Summit Tasks', 'Tide Weather', 'Umber Books', 'Vale Camera', 'Wren Timer',
 ];
 
+/// What the fake PC says about a few apps; every other one is a desktop app of no category.
+const sampleCategories = {'Ember Games': 'games', 'Atlas Browser': 'browsers', 'Gale Chat': 'chat', 'Drift Music': 'media', 'Kite Video': 'media'};
+const sampleKinds = {'Mosaic Calc': 'store', 'Wren Timer': 'custom', 'Lumen Photos': 'store'};
+
 class MemoryStorage implements PcStorage {
   String? value;
   @override
   Future<String?> read() async => value;
   @override
   Future<void> write(String? v) async => value = v;
+  String? prefs;
+  @override
+  Future<String?> readPrefs() async => prefs;
+  @override
+  Future<void> writePrefs(String v) async => prefs = v;
 }
 
 /// How the fake PC behaves; change it between calls.
@@ -61,7 +70,7 @@ class FakeApi implements PcApi {
   @override
   Future<List<PcApp>> apps() async => [
         for (var i = 0; i < sampleApps.length; i++)
-          PcApp(id: 'a$i', name: sampleApps[i], kind: 'desktop', iconHash: '', pinned: pc.pinned.contains('a$i'), running: pc.running.contains('a$i'), hasPanel: pc.withPanel.contains('a$i'))
+          PcApp(id: 'a$i', name: sampleApps[i], kind: sampleKinds[sampleApps[i]] ?? 'desktop', category: sampleCategories[sampleApps[i]] ?? 'other', iconHash: '', pinned: pc.pinned.contains('a$i'), running: pc.running.contains('a$i'), hasPanel: pc.withPanel.contains('a$i'))
       ];
 
   @override

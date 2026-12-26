@@ -59,9 +59,12 @@ class FrostedSurface extends StatelessWidget {
 }
 
 class FloatingDestination {
-  const FloatingDestination({required this.icon, required this.label});
+  const FloatingDestination({required this.icon, required this.label, this.enabled = true});
   final IconData icon;
   final String label;
+
+  /// A destination that is not built yet is shown dimmed with a "Soon" mark; tapping it calls `onDisabled`.
+  final bool enabled;
 }
 
 /// Pill-shaped navigation with an optional round companion button beside it.
@@ -75,11 +78,15 @@ class FloatingNavBar extends StatelessWidget {
     this.collapsed = false,
     this.onExpand,
     this.companion,
+    this.onDisabled,
   });
 
   final List<FloatingDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+
+  /// Called with the index of a dimmed destination that was tapped.
+  final ValueChanged<int>? onDisabled;
 
   /// Shows only the selected destination; tapping it calls [onExpand].
   final bool collapsed;
@@ -123,17 +130,19 @@ class FloatingNavBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final selected = i == selectedIndex;
     final destination = destinations[i];
+    final label = destination.enabled ? destination.label : '${destination.label}, coming soon';
+    void tap() => collapsed ? onExpand?.call() : (destination.enabled ? onSelected(i) : onDisabled?.call(i));
     return Semantics(
       selected: selected,
       button: true,
-      label: destination.label,
+      label: label,
       excludeSemantics: true,
-      onTap: () => collapsed ? onExpand?.call() : onSelected(i),
+      onTap: tap,
       child: Tooltip(
-        message: destination.label,
+        message: label,
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
-          onTap: () => collapsed ? onExpand?.call() : onSelected(i),
+          onTap: tap,
           child: Ink(
             width: 66,
             height: 48,
@@ -141,7 +150,24 @@ class FloatingNavBar extends StatelessWidget {
               color: selected ? scheme.secondaryContainer : null,
               borderRadius: BorderRadius.circular(24),
             ),
-            child: Icon(destination.icon, color: selected ? scheme.onSurface : scheme.onSurfaceVariant, size: 26),
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              Opacity(
+                opacity: destination.enabled ? 1 : 0.55,
+                child: Icon(destination.icon, color: selected ? scheme.onSurface : scheme.onSurfaceVariant, size: 26),
+              ),
+              if (!destination.enabled)
+                Positioned(
+                  top: -2,
+                  right: 0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(8)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      child: Text('Soon', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 12, height: 1.2, color: scheme.onPrimary)),
+                    ),
+                  ),
+                ),
+            ]),
           ),
         ),
       ),
@@ -151,13 +177,17 @@ class FloatingNavBar extends StatelessWidget {
 
 /// The round button that sits beside the pill (search, add, compose).
 class FloatingCompanion extends StatelessWidget {
-  const FloatingCompanion({super.key, required this.icon, required this.label, required this.onPressed});
+  const FloatingCompanion({super.key, required this.icon, required this.label, required this.onPressed, this.selected = false});
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
 
+  /// Drawn in the selection colour while what it opens is showing.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) => FrostedSurface(
+        color: selected ? Theme.of(context).colorScheme.secondaryContainer : null,
         child: SizedBox.square(
           dimension: kFloatingHeight - 2,
           child: IconButton(
@@ -180,9 +210,15 @@ class FloatingScaffold extends StatefulWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.companion,
+    this.onDisabled,
+    this.drawer,
   });
 
   final Widget body;
+  final ValueChanged<int>? onDisabled;
+
+  /// Opened by the app's own menu button. It has no edge swipe, which would fight Android's back gesture.
+  final Widget? drawer;
   final List<FloatingDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -216,6 +252,8 @@ class _FloatingScaffoldState extends State<FloatingScaffold> {
   @override
   Widget build(BuildContext context) => Scaffold(
         extendBody: true,
+        drawer: widget.drawer,
+        drawerEnableOpenDragGesture: false,
         body: NotificationListener<UserScrollNotification>(onNotification: _onScroll, child: widget.body),
         bottomNavigationBar: FloatingNavBar(
           destinations: widget.destinations,
@@ -224,6 +262,7 @@ class _FloatingScaffoldState extends State<FloatingScaffold> {
           collapsed: _collapsed,
           onExpand: () => _set(false),
           companion: widget.companion,
+          onDisabled: widget.onDisabled,
         ),
       );
 }

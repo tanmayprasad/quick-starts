@@ -1,5 +1,7 @@
 # Quick Starts plugins (version 1)
 
+> **Draft v2:** [`extensions.md`](extensions.md) describes where this is going (app options plus dock screens). Version 1 plugins keep working unchanged.
+
 A plugin adds choices for one app, such as which Steam account to start. It is a program in any language. The PC runs it only when the phone asks, and the phone draws what it describes, so a new plugin needs no phone update.
 
 ## Package

@@ -15,7 +15,7 @@ internal sealed class FakeAgent : IAgent
     public Task<IpcReply?> SendAsync(IpcRequest request, CancellationToken ct = default) => Task.FromResult<IpcReply?>(
         !SignedIn ? null : Record(request).Cmd switch
         {
-            "apps" => new IpcReply(true, Apps: [new AppInfo("a1", "Atlas Browser", "desktop", "h1")]),
+            "apps" => new IpcReply(true, Apps: [new AppInfo("a1", "Atlas Browser", "desktop", "h1", Category: "browsers")]),
             "start" => request.Arg == "a1" ? new IpcReply(true, Data: "started") : new IpcReply(false),
             "close" => new IpcReply(true, Data: request.Flag ? "closed" : "stillOpen"),
             "running" => new IpcReply(true, Ids: ["a1"], Data: "r1"),
@@ -100,6 +100,8 @@ public sealed class ApiTests : IAsyncLifetime
         await PairAsync();
         var apps = await _client.GetFromJsonAsync<List<AppInfo>>("/api/v1/apps");
         Assert.Equal("Atlas Browser", Assert.Single(apps!).Name);
+        Assert.Equal("browsers", apps![0].Category);
+        Assert.Contains("\"category\":\"browsers\"", await _client.GetStringAsync("/api/v1/apps"));
         Assert.Equal(new byte[] { 1, 2, 3 }, await _client.GetByteArrayAsync("/api/v1/apps/a1/icon"));
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/v1/apps/zz/icon")).StatusCode);
         Assert.Equal("active", (await _client.GetFromJsonAsync<StatusResponse>("/api/v1/status"))!.Session);

@@ -2,7 +2,7 @@
 
 By tmesto. MIT licence.
 
-Start and close Windows apps from an Android phone over the home network, with running-app view, groups and power controls.
+Start and close Windows apps from an Android phone over the home network, with a filterable app drawer, search, running-app view, groups and power controls. Planned: use the phone as a touchpad and keyboard, and as a dock.
 
 <img src="docs/design/logo-preview.png" alt="Quick Starts logo at several sizes" width="600">
 
@@ -22,7 +22,7 @@ Needs the .NET 10 SDK, Flutter, and for Windows the Visual Studio Build Tools wi
 - Android: `cd app; flutter build apk`
 - Releasing: [docs/release.md](docs/release.md)
 
-[User guide](docs/user-guide.md) · [Security review](docs/security-review.md) · [Backlog](docs/backlog.md) · [Protocol](docs/protocol.md) · [Design system](docs/design/design-system.md) · [Plugins plan](docs/plugins.md)
+[User guide](docs/user-guide.md) · [Security review](docs/security-review.md) · [Backlog](docs/backlog.md) · [Protocol](docs/protocol.md) · [Design system](docs/design/design-system.md) · [Plugins (v1)](docs/plugins.md) · [Extensions (v2 draft)](docs/extensions.md)
 
 ## Checks
 

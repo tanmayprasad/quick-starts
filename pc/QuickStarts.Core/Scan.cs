@@ -1,7 +1,7 @@
 namespace QuickStarts.Core;
 
 /// <summary>One scanned app. Parsing name and target never leave the PC.</summary>
-public sealed record ScanEntry(string Id, string Name, string Kind, string IconHash, string ParsingName, string Target);
+public sealed record ScanEntry(string Id, string Name, string Kind, string IconHash, string ParsingName, string Target, string Folder = "");
 
 /// <summary>What the scan helper found, and what the Start menu and packages looked like at the time.</summary>
 public sealed record ScanResult(string Stamp, List<ScanEntry> Apps)

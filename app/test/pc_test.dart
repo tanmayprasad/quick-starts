@@ -58,6 +58,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('PC options'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('unpaired phone offers to scan', (tester) async {
     final state = AppState(storage: MemoryStorage(), discover: (_) async => []);
     await state.load();
@@ -132,11 +137,8 @@ void main() {
 
     pc.pinned.add('a3'); // Code Desk
     pc.running.addAll(['a3', 'a7', 'a5']); // also Gale Chat and Ember Games
-    await tester.tap(find.byTooltip('PC'));
-    await tester.pumpAndSettle();
+    await openMenu(tester);
     await tester.tap(find.text('Reconnect'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Apps'));
     await tester.pumpAndSettle();
 
     double top(String text) => tester.getTopLeft(find.text(text).first).dy;
@@ -151,13 +153,83 @@ void main() {
   testWidgets('search starts the chosen app', (tester) async {
     final pc = FakePc();
     await show(tester, await pairedState(pc));
-    await tester.tap(find.byTooltip('Search apps'));
+    await tester.tap(find.byTooltip('Search apps and options'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'wren');
     await tester.pumpAndSettle();
+    expect(find.text('Atlas Browser'), findsNothing, reason: 'the grid is filtered in place, under the field');
     await tester.tap(find.text('Wren Timer'));
     await tester.pumpAndSettle();
     expect(pc.calls, ['start a23']);
+  });
+
+  testWidgets('search also finds options, and one that ends something still asks first', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.byTooltip('Search apps and options'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'shut');
+    await tester.pumpAndSettle();
+    expect(find.text('Options · 1'), findsOneWidget);
+    await tester.tap(find.text('Shut down'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shut down Sample PC?'), findsOneWidget);
+    expect(pc.calls, isEmpty);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'sort');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sort by recently used'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsOneWidget, reason: 'the sort button now says so');
+
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No apps or options match'), findsOneWidget);
+  });
+
+  testWidgets('chips filter the drawer, show counts and hide empty ones', (tester) async {
+    final pc = FakePc()..pinned.add('a3');
+    await show(tester, await pairedState(pc));
+    expect(find.text('Games · 1'), findsOneWidget);
+    expect(find.text('Office · 0'), findsNothing, reason: 'a category with nothing in it has no chip');
+    await tester.ensureVisible(find.text('Games · 1'));
+    await tester.tap(find.text('Games · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ember Games'), findsOneWidget);
+    expect(find.text('Atlas Browser'), findsNothing);
+    expect(find.text('Pinned'), findsNothing, reason: 'a filter shows one list');
+    expect(find.text('1 app'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('All · 24'));
+    await tester.tap(find.text('All · 24'));
+    await tester.pumpAndSettle();
+    expect(find.text('Atlas Browser'), findsOneWidget);
+  });
+
+  testWidgets('type and sort live in one menu, are remembered, and can be reset', (tester) async {
+    final storage = MemoryStorage();
+    final state = await pairedState(FakePc(), storage);
+    await show(tester, state);
+    await tester.tap(find.text('A–Z'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Store apps'));
+    await tester.pumpAndSettle();
+    expect(state.typeFilter, 'store');
+    await tester.tap(find.text('Recently used'));
+    await tester.pumpAndSettle();
+    expect(state.sort.name, 'recent');
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+    expect(state.typeFilter, 'any');
+    expect(state.sort.name, 'az');
+
+    await state.setView(type: 'store');
+    expect(storage.prefs, contains('"type":"store"'), reason: 'remembered for next time');
+    final again = AppState(storage: storage, discover: (_) async => []);
+    await again.load();
+    expect(again.typeFilter, 'store');
   });
 
   testWidgets('paused PC says so', (tester) async {
@@ -270,12 +342,13 @@ void main() {
     expect(find.text('Work'), findsOneWidget);
   });
 
-  testWidgets('Running lists open apps, switches to one and closes it', (tester) async {
+  testWidgets('the Open filter lists open apps, switches to one and closes it', (tester) async {
     final pc = FakePc()
       ..running.addAll(['a3', 'a7'])
       ..withPanel.add('a3');
     await show(tester, await pairedState(pc));
-    await tester.tap(find.byTooltip('Running'));
+    await tester.ensureVisible(find.text('Open · 2'));
+    await tester.tap(find.text('Open · 2'));
     await tester.pumpAndSettle();
     expect(find.text('Code Desk'), findsOneWidget);
     expect(find.text('Atlas Browser'), findsNothing);
@@ -298,8 +371,7 @@ void main() {
   testWidgets('restart and shut down wait for confirmation', (tester) async {
     final pc = FakePc();
     await show(tester, await pairedState(pc));
-    await tester.tap(find.byTooltip('PC'));
-    await tester.pumpAndSettle();
+    await openMenu(tester);
 
     await tester.tap(find.text('Shut down'));
     await tester.pumpAndSettle();
@@ -308,6 +380,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(pc.calls, isEmpty);
 
+    await openMenu(tester);
     await tester.tap(find.text('Restart'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Restart'));

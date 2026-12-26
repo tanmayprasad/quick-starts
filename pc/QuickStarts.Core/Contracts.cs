@@ -5,7 +5,7 @@ namespace QuickStarts.Core;
 
 // Wire types for the phone (see docs/protocol.md) and for the named pipes between the PC parts.
 
-public sealed record AppInfo(string Id, string Name, string Kind, string IconHash, bool Pinned = false, bool Running = false, bool HasPanel = false);
+public sealed record AppInfo(string Id, string Name, string Kind, string IconHash, bool Pinned = false, bool Running = false, bool HasPanel = false, string Category = "other");
 
 public sealed record CloseRequest(bool Force);
 public sealed record PinRequest(bool Pinned);

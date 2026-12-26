@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quick_starts/main.dart';
 import 'package:quick_starts/pc/client.dart';
@@ -14,7 +15,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     for (final scale in [1.0, 2.0]) {
-      testWidgets('every tab is accessible: ${brightness.name}, text x$scale', (tester) async {
+      testWidgets('every screen is accessible: ${brightness.name}, text x$scale', (tester) async {
         final semantics = tester.ensureSemantics();
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1;
@@ -34,11 +35,38 @@ void main() {
         }
 
         await check('Apps');
-        for (final tab in ['Running', 'PC']) {
-          await tester.tap(find.byTooltip(tab));
-          await tester.pumpAndSettle();
-          await check(tab);
-        }
+
+        // The menu with the PC options.
+        await tester.tap(find.byTooltip('PC options'));
+        await tester.pumpAndSettle();
+        await check('PC options menu');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+
+        // The Open filter.
+        await tester.ensureVisible(find.textContaining('Open ·'));
+        await tester.tap(find.textContaining('Open ·'));
+        await tester.pumpAndSettle();
+        await check('Open');
+
+        // Search finds apps and options together.
+        await tester.tap(find.byTooltip('Search apps and options'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'o');
+        await tester.pumpAndSettle();
+        await check('Search');
+        await tester.tap(find.byTooltip('Close search'));
+        await tester.pumpAndSettle();
+
+        // The sort and filter sheet, and the card for something not built yet.
+        await tester.tap(find.textContaining('A–Z'));
+        await tester.pumpAndSettle();
+        await check('Sort and filter');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape); // closes the sheet; its top may be under large text
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Control, coming soon'));
+        await tester.pumpAndSettle();
+        await check('Coming soon');
         semantics.dispose();
       });
     }

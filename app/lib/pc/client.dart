@@ -63,12 +63,23 @@ class PairedPc {
 }
 
 class PcApp {
-  const PcApp({required this.id, required this.name, required this.kind, required this.iconHash, this.pinned = false, this.running = false, this.hasPanel = false});
+  const PcApp(
+      {required this.id,
+      required this.name,
+      required this.kind,
+      required this.iconHash,
+      this.pinned = false,
+      this.running = false,
+      this.hasPanel = false,
+      this.category = 'other'});
   final String id, name, kind, iconHash;
   final bool pinned, running, hasPanel;
 
-  PcApp withRunning(bool value) =>
-      PcApp(id: id, name: name, kind: kind, iconHash: iconHash, pinned: pinned, running: value, hasPanel: hasPanel);
+  /// What sort of app it is ("games", "browsers", ...), as the PC works it out; "other" when unknown or from an older PC.
+  final String category;
+
+  PcApp withRunning(bool value) => PcApp(
+      id: id, name: name, kind: kind, iconHash: iconHash, pinned: pinned, running: value, hasPanel: hasPanel, category: category);
 
   static PcApp fromJson(Map<String, dynamic> j) => PcApp(
         id: j['id'] as String,
@@ -78,6 +89,7 @@ class PcApp {
         pinned: j['pinned'] == true,
         running: j['running'] == true,
         hasPanel: j['hasPanel'] == true,
+        category: j['category'] as String? ?? 'other',
       );
 }
 

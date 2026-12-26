@@ -150,12 +150,67 @@ public partial class MainWindow
         LoadApps();
     }
 
+    /// <summary>Asks Windows for the Start menu's pinned apps and pins the same ones for the phone.</summary>
+    private async void OnStartPins(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.IsEnabled = false;
+        button.Content = "Reading Start…";
+        try
+        {
+            var file = Path.Combine(Path.GetTempPath(), $"qs-start-{Guid.NewGuid():N}.json");
+            string json;
+            try
+            {
+                var start = new System.Diagnostics.ProcessStartInfo("powershell.exe",
+                    $"-NoProfile -NonInteractive -Command \"Export-StartLayout -Path '{file}'\"") { UseShellExecute = false, CreateNoWindow = true };
+                using var process = System.Diagnostics.Process.Start(start);
+                if (process == null || !await Task.Run(() => process.WaitForExit(20000)) || !File.Exists(file))
+                {
+                    MessageDialog.Show(this, "Could not read Start", "Windows did not give the list of pinned apps. This works on Windows 11; try again, or pin apps with the pin buttons here.");
+                    return;
+                }
+                json = await File.ReadAllTextAsync(file);
+            }
+            finally { try { File.Delete(file); } catch (IOException) { } }
+
+            var pins = StartPins.Parse(json);
+            var found = StartPins.Match(pins, ScanResult.Load(DataDir.Default)?.Apps ?? []);
+            var current = ReadPins();
+            var added = found.Where(id => !current.Contains(id)).ToList();
+            if (pins.Count == 0)
+            {
+                MessageDialog.Show(this, "Nothing pinned in Start", "Windows reported no pinned apps.");
+            }
+            else if (added.Count == 0)
+            {
+                MessageDialog.Show(this, "Already pinned", $"The {found.Count} Start pins that Quick Starts lists are already pinned.");
+            }
+            else if (MessageDialog.Show(this, "Pin from Start", $"Pin {added.Count} apps that are pinned in Start? {pins.Count - found.Count} Start pins are not in this list (for example links or hidden apps). Your own pins stay.",
+                         confirm: true, okText: "Pin them"))
+            {
+                File.WriteAllLines(PinPath, [.. current, .. added]);
+                LoadApps();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            MessageDialog.Show(this, "Could not read Start", "Windows would not give the list of pinned apps.");
+        }
+        finally
+        {
+            button.Content = "Pin from Start";
+            button.IsEnabled = true;
+        }
+    }
+
     private void OnAdd(object sender, RoutedEventArgs e) => Add("");
 
     private void Add(string path)
     {
         var name = path.Length == 0 ? "" : Path.GetFileNameWithoutExtension(path.TrimEnd('\\'));
-        var dialog = new AppDialog(new CustomApp("c" + Guid.NewGuid().ToString("N")[..15], name, path), custom: true, processName: "", isNew: true) { Owner = this };
+        var dialog = new AppDialog(new CustomApp("c" + Guid.NewGuid().ToString("N")[..15], name, path), custom: true, processName: "", isNew: true,
+            automatic: path.Length == 0 ? "" : AppCategories.NameOf(AppCategories.Classify(name, path))) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         var same = Customizations.Load(DataDir.Default).Custom.Find(a =>
             string.Equals(a.Path, dialog.App.Path, StringComparison.OrdinalIgnoreCase) && a.Arguments == dialog.App.Arguments);
@@ -164,7 +219,7 @@ public partial class MainWindow
         {
             c.Custom.Add(dialog.App);
             if (dialog.ProcessName.Length > 0) c.ProcessNames[dialog.App.Id] = dialog.ProcessName;
-            return WithQuit(c, dialog.App.Id, dialog.Quit);
+            return WithCategory(WithQuit(c, dialog.App.Id, dialog.Quit), dialog.App.Id, dialog.Category);
         });
     }
 
@@ -175,7 +230,9 @@ public partial class MainWindow
         var existing = user.Custom.Find(a => a.Id == row.Id) ?? new CustomApp(row.Id, row.Name, "");
         var entry = ScanResult.Load(DataDir.Default)?.Apps.Find(a => a.Id == row.Id);
         var dialog = new AppDialog(existing, row.IsCustom, user.ProcessNames.GetValueOrDefault(row.Id, ""), isNew: false,
-            entry?.Target ?? "", entry != null && QuitRules.Applies(user, row.Id, entry.ParsingName, entry.Target)) { Owner = this };
+            entry?.Target ?? "", entry != null && QuitRules.Applies(user, row.Id, entry.ParsingName, entry.Target),
+            category: user.Category?.GetValueOrDefault(row.Id) ?? "",
+            automatic: AppCategories.NameOf(AppCategories.Classify(row.Name, entry?.Target ?? existing.Path, entry?.ParsingName ?? ""))) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         Change(c =>
         {
@@ -184,8 +241,12 @@ public partial class MainWindow
             else if (at >= 0) c.Custom[at] = dialog.App;
             c.ProcessNames.Remove(row.Id);
             if (!dialog.Removed && dialog.ProcessName.Length > 0) c.ProcessNames[row.Id] = dialog.ProcessName;
-            if (dialog.Removed) c.Quit?.Remove(row.Id);
-            return WithQuit(c, row.Id, dialog.Removed ? null : dialog.Quit);
+            if (dialog.Removed)
+            {
+                c.Quit?.Remove(row.Id);
+                c.Category?.Remove(row.Id);
+            }
+            return WithCategory(WithQuit(c, row.Id, dialog.Removed ? null : dialog.Quit), row.Id, dialog.Removed ? null : dialog.Category);
         });
     }
 
@@ -195,6 +256,15 @@ public partial class MainWindow
         var all = c.Quit ?? [];
         all[id] = chosen;
         return c with { Quit = all };
+    }
+
+    /// <summary>Null leaves it as it is, "" goes back to the automatic guess.</summary>
+    private static Customizations WithCategory(Customizations c, string id, string? category)
+    {
+        if (category is null) return c;
+        var all = c.Category ?? [];
+        if (category.Length == 0) all.Remove(id); else all[id] = category;
+        return c with { Category = all };
     }
 
     protected override void OnDragOver(DragEventArgs e)

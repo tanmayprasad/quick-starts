@@ -114,6 +114,52 @@ Separate programs that add choices for one app. Design and research: `plugins.md
 
 Sprint 7 is moved after version 1.0.
 
+## Sprint 9: new phone layout (after 1.0)
+
+Goal: make room for Control and Dock, and make the app drawer easier to use. Demo reviewed first (canvas "Quick Starts: new phone layout demo").
+
+- [x] 9.1 Bar: Apps, Control, Dock. Running apps are the **Open** filter inside Apps. The PC tab is gone.
+- [x] 9.2 PC options (Wake, Reconnect, Lock, Restart, Shut down, About, Forget) in a menu at the top left; no edge swipe, so it never fights Android's back gesture. Forget is last, on its own.
+- [x] 9.3 Control and Dock shown dimmed with a Soon mark; tapping explains. Nothing unfinished can be used.
+- [x] 9.4 Search finds apps and options, in a field above the filters; results filter the grid in place.
+- [x] 9.5 Chips with counts (All, Open, Pinned, then categories); empty ones hidden. Sort and type live in one menu that shows the current choice and is remembered.
+- [x] 9.6 Categories: the PC guesses (`AppCategory.cs`); the user can change it in the manager (Apps, Edit, Category).
+- [x] 9.7 Extension format draft: `docs/extensions.md`.
+- [x] 9.8 Checked on a real phone (S25 Ultra, 2026-12-27) against the new PC build: bar, menu, search, category chips and the Chat filter work. Not yet tried by hand: Pin from Start, Control and Dock placeholders.
+- [x] 9.9 Categories also use the Start menu folder an app's shortcut sits in; **Pin from Start** (Manager, Apps) pins what Windows 11's Start has pinned, read with `Export-StartLayout`.
+
+Left out on purpose: combining filters (for example Open and Games), changing a category from the phone, and one list for Pinned, Open and All apps (an app can show in more than one section). Ask users before changing these.
+
+## Sprint 10: Control (planned)
+
+The phone as touchpad and keyboard.
+
+- [ ] 10.1 Input channel: small messages, low delay, only for a paired and unpaused phone; limits on rate.
+- [ ] 10.2 Move, tap to click, two-finger scroll, hold and drag, left and right buttons.
+- [ ] 10.3 Keyboard: text, special keys (Esc, Tab, Ctrl, Alt, Win, arrows, function keys), shortcuts.
+- [ ] 10.4 A switch on the PC to turn it off (off by default until the user turns it on), and the tray shows when it is in use.
+- [ ] 10.5 Limits stated in the guide: no lock screen, no elevated windows, no secure desktop.
+
+## Sprint 11: Dock (planned)
+
+The phone as a dock: full screen, landscape, several screens to swipe between, a clear Exit.
+
+- [ ] 11.1 Dock shell: landscape, screen dots, Exit, keeps the screen on (setting).
+- [ ] 11.2 Built-in tiles: clock, media controls, volume, PC stats, pinned apps.
+- [ ] 11.3 Choose and order screens and tiles on the phone; saved.
+- [ ] 11.4 Does not drain the PC: asks for live values only while a screen that shows them is visible.
+
+## Sprint 12: Extensions v2 (planned)
+
+Format: `extensions.md`.
+
+- [ ] 12.1 Host reads v2 manifests (`contributes`); v1 plugins keep working as app options.
+- [ ] 12.2 `dock.screen.get` and `dock.action`; refresh rules and `whileVisible` processes.
+- [ ] 12.3 New parts (`tile`, `value`, `slider`, `section`) on the phone, with the fallback text for unknown ones.
+- [ ] 12.4 Manager: rename Plugins to Extensions; show what each one adds.
+- [ ] 12.5 Extension checker updated for v2 (`tools/PluginCheck`).
+- [ ] 12.6 Example extension: System stats.
+
 ## Later (not in v1)
 
 Away-from-home access, several Windows users, editing groups on the phone, home-screen widget or quick-settings tile, iOS, auto-update.

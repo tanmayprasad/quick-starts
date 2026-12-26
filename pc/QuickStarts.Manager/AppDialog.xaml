@@ -22,6 +22,10 @@
                 <TextBox x:Name="PathBox"/>
             </DockPanel>
         </StackPanel>
+        <Label Content="_Category (for the phone's filters)" Target="{Binding ElementName=CategoryBox}" Foreground="{DynamicResource Text}" Padding="0"/>
+        <ComboBox x:Name="CategoryBox" Height="36" Margin="0,4,0,4" VerticalContentAlignment="Center"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12"
+                   Text="Quick Starts guesses from the name and program. Choose one here if the guess is wrong."/>
         <Expander x:Name="Advanced" Header="Advanced (usually not needed)" Foreground="{DynamicResource Text}" Margin="0,0,0,12">
             <StackPanel Margin="0,8,0,0">
                 <StackPanel x:Name="LaunchFields">

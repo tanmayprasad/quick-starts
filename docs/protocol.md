@@ -27,7 +27,7 @@ Hidden apps are not listed and cannot be started or closed. While remote control
 | Method and path | Body | Result |
 |---|---|---|
 | `GET /api/v1/status` | | `{ name, id, session: "active"｜"signedOut" }` (`locked` and `remotePaused` come later) |
-| `GET /api/v1/apps` | | `[{ id, name, kind: "desktop"｜"store"｜"custom", iconHash }]` plus `pinned`, `running` |
+| `GET /api/v1/apps` | | `[{ id, name, kind: "desktop"｜"store"｜"custom", iconHash }]` plus `pinned`, `running`, `category`: `games`, `browsers`, `media`, `chat`, `dev`, `office`, `tools` or `other` (a guess from the app's name and program that the user can change on the PC; older PCs omit it and the phone reads it as `other`) |
 | `GET /api/v1/running` | | ids of the apps with a window; asked every 2 s while the phone app is on screen. Header `X-Revision` changes when the PC's apps, pins or groups do, and the phone then reloads them |
 | `GET /api/v1/apps/{id}/icon` | | PNG, cacheable by `iconHash` |
 | `POST /api/v1/apps/{id}/start` | | `{ result: "started"｜"focused"｜"notFocused" }` |
@@ -48,3 +48,12 @@ The phone only ever names catalogue or group IDs. It cannot send a path or comma
 App calls while nobody is signed in return `409 notSignedIn`.
 
 Waking the PC is not an endpoint: the phone broadcasts a magic packet to the MAC from pairing. It cannot wake a PC in Modern Standby (see `spikes.md`).
+
+## Planned (not built)
+
+Shown here so the design stays in one place. None of these exist yet; the phone shows Control and Dock dimmed until they do.
+
+| Feature | Idea | Backlog |
+|---|---|---|
+| Touchpad and keyboard | A low-latency stream of small input messages (move, click, scroll, key) from the phone, applied with `SendInput` in the signed-in user's session. A switch on the PC turns it off. It cannot reach the lock screen or elevated windows. | Sprint 10 |
+| Dock | The phone asks for a screen (`dock.screen.get`) and sends taps back (`dock.action`); built-in screens plus screens that extensions describe. See `extensions.md`. | Sprints 11 and 12 |

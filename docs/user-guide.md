@@ -19,10 +19,17 @@ By tmesto. Start and close apps on your Windows PC from your Android phone, over
 |---|---|
 | Start an app, or bring it to the front | Tap it |
 | Close or pin an app | Hold it |
-| See what is open | **Running** tab |
+| See what is open | The **Open** chip above the apps; tap an app to switch to it, or its cross to close it |
+| Find an app or an option | The round **search** button: type part of a name, or of an option such as "lock" or "sort" |
+| Show only some apps | The chips above the apps: **Pinned**, **Open**, and categories such as **Games** (the number is how many) |
+| Sort, or show only Store or desktop apps | The button at the right of the chips |
 | Start several apps at once | Tap a group above the apps |
 | Close a group's apps | Hold the group |
-| Lock, restart or shut down | **PC** tab, then confirm |
+| Wake, reconnect, lock, restart, shut down, About, forget this PC | The **menu** button at the top left, then confirm |
+
+**Control** (touchpad and keyboard) and **Dock** are planned. They show in the bar, dimmed and marked **Soon**.
+
+Categories are a guess from each app's name and program. If one is wrong, change it on the PC: **Apps**, **Edit**, **Category**.
 
 Closing is polite: an app with unsaved work stays open and the phone offers **Force close**, which loses that work.
 
