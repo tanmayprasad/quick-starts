@@ -369,6 +369,62 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
     return const SizedBox.shrink();
   }
 
+  /// The sideways arrangement: touchpad and scroll bar on the left, every other panel in the order of the user's layout in two
+  /// columns on the right (the Windows bar across both). Nothing scrolls; the user's portrait layout is not changed.
+  Widget _landscape(BoxConstraints constraints, ControlLayout layout, bool hasKeyboardPanel) {
+    const gap = 8.0;
+    final others = [for (final p in layout.panels) if (p.id != 'pad' && p.id != 'scroll') p]..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
+    final rows = <List<LayoutPanel>>[];
+    LayoutPanel? pending;
+    for (final p in others) {
+      if (p.id == 'windows') {
+        if (pending != null) rows.add([pending]);
+        pending = null;
+        rows.add([p]);
+      } else if (pending == null) {
+        pending = p;
+      } else {
+        rows.add([pending, p]);
+        pending = null;
+      }
+    }
+    if (pending != null) rows.add([pending]);
+
+    final height = constraints.maxHeight - 4;
+    final rowH = rows.isEmpty ? 0.0 : (height - (rows.length - 1) * gap) / rows.length;
+    final hasScroll = layout.has('scroll');
+    final right = rows.isEmpty
+        ? const SizedBox.shrink()
+        : Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: gap),
+              SizedBox(
+                height: rowH,
+                child: Row(children: [
+                  for (var j = 0; j < rows[i].length; j++) ...[
+                    if (j > 0) const SizedBox(width: gap),
+                    Expanded(child: _panel(rows[i][j], hasKeyboardPanel: hasKeyboardPanel)),
+                  ],
+                ]),
+              ),
+            ],
+          ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+      child: Row(children: [
+        Expanded(flex: 3, child: _panel(layout.of('pad')!, hasKeyboardPanel: hasKeyboardPanel)),
+        if (hasScroll) ...[
+          const SizedBox(width: gap),
+          SizedBox(width: 56, child: _panel(layout.of('scroll')!, hasKeyboardPanel: hasKeyboardPanel)),
+        ],
+        if (rows.isNotEmpty) ...[
+          const SizedBox(width: gap),
+          Expanded(flex: 2, child: right),
+        ],
+      ]),
+    );
+  }
+
   /// The grid: columns share the width; the rows that hold the touchpad share the height that is left, and every other row is
   /// one fixed height. While the keyboard is up the key bar's row moves to the bottom, just above the keys.
   Widget _controls(BuildContext context, bool keyboardUp) {
@@ -384,6 +440,11 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Held sideways the screen is short and wide: the portrait grid cannot fit without scrolling, so the touchpad (with its
+        // scroll bar) takes the left and the other panels flow in two columns on the right. The keyboard-up case keeps the grid.
+        if (constraints.maxWidth > constraints.maxHeight * 1.3 && !keyboardUp) {
+          return _landscape(constraints, layout, hasKeyboardPanel);
+        }
         final rows = layout.rows;
         final order = layout.rowOrder(keyboardUp: keyboardUp);
         final padRows = [for (var r = 0; r < rows; r++) if (layout.rowGrows(r)) r];

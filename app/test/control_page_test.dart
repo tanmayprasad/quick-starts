@@ -95,6 +95,38 @@ void main() {
     expect(tester.getSize(find.ancestor(of: find.text('Left click'), matching: find.byType(GestureDetector)).first).height, greaterThanOrEqualTo(48));
   });
 
+  testWidgets('held sideways, the touchpad is on the left and the other panels fit beside it without scrolling', (tester) async {
+    tester.view.physicalSize = const Size(780, 360);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
+    final pc = FakePc()
+      ..layout = const ControlLayout([
+        LayoutPanel('pad', 0, 0, 5, 8),
+        LayoutPanel('scroll', 5, 0, 1, 8),
+        LayoutPanel('windows', 0, 8, 6, 2),
+        LayoutPanel('left', 0, 10, 3, 2),
+        LayoutPanel('right', 3, 10, 3, 2),
+        LayoutPanel('keys', 0, 12, 3, 2),
+        LayoutPanel('keyboard', 3, 12, 3, 2),
+      ], columns: 6, gridRows: 16);
+    final state = await pairedState(pc, MemoryStorage());
+    await tester.pumpWidget(QuickStartsApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Control'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(SingleChildScrollView), matching: find.text('Right click')), findsNothing);
+    final pad = tester.getRect(find.text('Move with one finger'));
+    final right = tester.getRect(find.text('Right click'));
+    expect(right.left, greaterThan(pad.right), reason: 'the buttons sit beside the pad');
+    for (final label in ['Left click', 'Right click', 'Windows', 'Keyboard']) {
+      final r = tester.getRect(find.text(label));
+      expect(r.bottom, lessThanOrEqualTo(360), reason: '$label is on the screen');
+      expect(r.right, lessThanOrEqualTo(780 - 24), reason: '$label is inside the margin');
+    }
+  });
+
   testWidgets('a tap on the pad clicks, and the buttons press and release', (tester) async {
     final (pc, _, _) = await openControl(tester);
     final log = pc.channels.single.log;
