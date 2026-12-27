@@ -59,6 +59,15 @@ void main() {
     expect(find.text('Move with one finger'), findsOneWidget);
   });
 
+  testWidgets('the grid stays inside the screen, clear of its edges', (tester) async {
+    await openControl(tester);
+    final screen = tester.view.physicalSize.width;
+    for (final label in ['Left click', 'Right click', 'Windows']) {
+      final box = tester.getRect(find.text(label));
+      expect(box.right, lessThanOrEqualTo(screen - 24), reason: '$label runs past the right margin');
+    }
+  });
+
   testWidgets('a tap on the pad clicks, and the buttons press and release', (tester) async {
     final (pc, _, _) = await openControl(tester);
     final log = pc.channels.single.log;

@@ -73,6 +73,8 @@
                             </StackPanel>
                         </DockPanel>
 
+                        <!-- The two pages share one cell. (Siblings in a DockPanel only fill the last child, so the Apps page stopped at its content width when the side panel was folded.) -->
+                        <Grid>
                         <!-- Apps -->
                         <DockPanel x:Name="AppsPage">
                             <StackPanel x:Name="FilterRow" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
@@ -155,6 +157,7 @@
                                 </StackPanel>
                             </ScrollViewer>
                         </DockPanel>
+                        </Grid>
                     </DockPanel>
 
                     <!-- Control home: the switch, the layout of the phone's screen, the key bar -->
@@ -212,7 +215,7 @@
                                 <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,16">
                                     <DockPanel>
                                         <CheckBox x:Name="Remote" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnRemote" AutomationProperties.Name="Phone access"/>
-                                        <StackPanel>
+                                        <StackPanel Margin="0,0,16,0">
                                             <TextBlock Style="{StaticResource CardTitle}" Text="Phone access"/>
                                             <TextBlock Style="{StaticResource Note}" Text="Let paired phones connect: start and close apps, power controls, everything from the phone. Turn off to make paired phones wait. Also in the tray icon's menu."/>
                                         </StackPanel>
@@ -220,7 +223,7 @@
                                 </Border>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                                    <Border Style="{StaticResource Card}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource CardTitle}" Text="Pair a new phone" Margin="0,0,0,12"/>
                                         <Border x:Name="CodeBox" Background="White" CornerRadius="12" Padding="8" HorizontalAlignment="Center" Visibility="Collapsed">
@@ -232,7 +235,7 @@
                                         <Button x:Name="Copy" Style="{StaticResource Secondary}" Margin="0,8,0,0" Visibility="Collapsed" Content="Copy code as text" Click="OnCopy"/>
                                     </StackPanel>
                                 </Border>
-                                <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                                <Border Grid.Column="2" Style="{StaticResource Card}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource CardTitle}" Text="Paired phones"/>
                                         <TextBlock x:Name="Empty" Style="{StaticResource Note}" Text="No phones yet. Pair one with the code on the left."/>

@@ -400,7 +400,8 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
           y += heights[r] + gap;
         }
         final total = y - gap;
-        final width = constraints.maxWidth;
+        const sideMargin = 24.0;   // the pad sits clear of the screen's edges, where a gripping hand lies
+        final width = constraints.maxWidth - 2 * sideMargin;
         final colW = (width - (layoutColumns - 1) * gap) / layoutColumns;
 
         final grid = SizedBox(
@@ -428,7 +429,7 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
         );
         // The pad sits clear of the screen's edges, where a gripping hand lies.
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: sideMargin),
           child: scrolls ? SingleChildScrollView(child: content) : Align(alignment: Alignment.topCenter, child: content),
         );
       },
