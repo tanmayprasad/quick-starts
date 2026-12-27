@@ -375,7 +375,9 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
     final layout = state.layout;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    const gap = 8.0;
+    // The finer grid pays the gap between rows many more times, so it is smaller there.
+    final fine = layout.gridRows > layoutRows;
+    final gap = fine ? 4.0 : 8.0;
     // A row of the first grid is 52 tall; on the finer grid a row is half of that, since panels are at least 2 rows tall.
     final fixedRow = (layout.gridRows > layoutRows ? 26.0 : 52.0) + ((scale - 1).clamp(0.0, 1.0)) * (layout.gridRows > layoutRows ? 8 : 16);
     final hasKeyboardPanel = layout.has('keyboard');
@@ -388,11 +390,11 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
         final available = constraints.maxHeight - (keyboardUp ? 4 : bottom + 4);
         final fixedTotal = (rows - padRows.length) * fixedRow + (rows - 1) * gap;
         // Large text or a small screen: when the touchpad would be squeezed, the page scrolls instead (never with the keyboard up).
-        const minPadRow = 40.0;
+        final minPadRow = fine ? 20.0 : 40.0;
         var padRowH = padRows.isEmpty ? 0.0 : (available - fixedTotal) / padRows.length;
         final scrolls = !keyboardUp && padRows.isNotEmpty && padRowH < minPadRow;
-        if (scrolls) padRowH = 48;
-        if (padRowH < 24) padRowH = 24;
+        if (scrolls) padRowH = fine ? 28 : 48;
+        if (padRowH < (fine ? 12 : 24)) padRowH = fine ? 12 : 24;
         final heights = [for (var r = 0; r < rows; r++) padRows.contains(r) ? padRowH : fixedRow];
         final tops = List<double>.filled(rows, 0);
         var y = 0.0;

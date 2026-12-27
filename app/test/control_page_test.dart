@@ -69,7 +69,9 @@ void main() {
   });
 
   testWidgets('the finer grid from the new PC fits the screen, and a two-row button is still easy to hit', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const Size(360, 780);   // the size of the S25 Ultra's screen in dp
+    tester.view.padding = const FakeViewPadding(top: 48, bottom: 34);   // status bar and gesture bar
+    tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 34);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final pc = FakePc()
@@ -88,7 +90,8 @@ void main() {
     await tester.tap(find.byTooltip('Control'));
     await tester.pumpAndSettle();
     final right = tester.getRect(find.text('Right click'));
-    expect(right.right, lessThanOrEqualTo(390 - 24));
+    expect(right.right, lessThanOrEqualTo(360 - 24));
+    expect(find.descendant(of: find.byType(SingleChildScrollView), matching: find.text('Right click')), findsNothing, reason: 'at normal text the whole grid fits without scrolling');
     expect(tester.getSize(find.ancestor(of: find.text('Left click'), matching: find.byType(GestureDetector)).first).height, greaterThanOrEqualTo(48));
   });
 
