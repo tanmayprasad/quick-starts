@@ -27,6 +27,16 @@ Future<void> main(List<String> args) async {
   clock.reset();
   final (open, revision) = await client.running();
   stdout.writeln('RUNNING ${open.length} apps open in ${clock.elapsedMilliseconds} ms; Steam: ${apps.any((a) => a.name == 'Steam' && open.contains(a.id))}');
+  // Open with a window, and running with none (the tray): which of this PC's own apps are in each.
+  final (windowed, tray, _) = await client.activity();
+  final names = {for (final a in apps) a.id: a.name};
+  stdout.writeln('ACTIVITY ${windowed.length} with a window, ${tray.length} in the tray: ${tray.map((id) => names[id]).join(', ')}');
+  final dated = apps.where((a) => a.lastUsed > 0).length, added = apps.where((a) => a.added > 0).length;
+  stdout.writeln('DATES   $dated apps with a last-used time, $added with an added date');
+  if (windowed.any(tray.contains)) {
+    stdout.writeln('ACTIVITY an app is both open and in the tray: FAILED');
+    exitCode = 1;
+  }
   stdout.writeln('GROUPS  ${(await client.groups()).length} at first, revision sent: ${revision != null}');
   // Only the refusal: the real actions would lock or turn off this PC.
   try {
