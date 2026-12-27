@@ -110,6 +110,7 @@ Separate programs that add choices for one app. Design and research: `plugins.md
 ## Sprint 8: release
 
 - [x] 8.1 Installer and uninstaller, signed APK. Published as GitHub release v1.0.0 on 2026-12-21.
+- [x] 8.3 Version 1.1.0 (code 2), GitHub release v1.1.0 on 2026-12-27: Control layout grid with Save and Discard, key search and shortcut steps, pointer acceleration and scroll sensitivity, landscape Control, tray apps in the Open filter, Recently used and Recently added sorting, the redesigned PC window.
 - [x] 8.2 Accessibility and security review, user guide (`security-review.md`, `user-guide.md`).
 
 Sprint 7 is moved after version 1.0.
