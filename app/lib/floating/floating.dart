@@ -249,21 +249,24 @@ class _FloatingScaffoldState extends State<FloatingScaffold> {
     if (old.selectedIndex != widget.selectedIndex) _collapsed = false;
   }
 
+  /// The pill gives way to the keyboard: the Scaffold would lift it above the keys, on top of what the screen shows there.
   @override
   Widget build(BuildContext context) => Scaffold(
         extendBody: true,
         drawer: widget.drawer,
         drawerEnableOpenDragGesture: false,
         body: NotificationListener<UserScrollNotification>(onNotification: _onScroll, child: widget.body),
-        bottomNavigationBar: FloatingNavBar(
-          destinations: widget.destinations,
-          selectedIndex: widget.selectedIndex,
-          onSelected: widget.onSelected,
-          collapsed: _collapsed,
-          onExpand: () => _set(false),
-          companion: widget.companion,
-          onDisabled: widget.onDisabled,
-        ),
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+            ? const SizedBox.shrink()
+            : FloatingNavBar(
+                destinations: widget.destinations,
+                selectedIndex: widget.selectedIndex,
+                onSelected: widget.onSelected,
+                collapsed: _collapsed,
+                onExpand: () => _set(false),
+                companion: widget.companion,
+                onDisabled: widget.onDisabled,
+              ),
       );
 }
 

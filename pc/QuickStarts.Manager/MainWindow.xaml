@@ -13,130 +13,214 @@
         </Grid.ColumnDefinitions>
 
         <DockPanel x:Name="Sidebar" Width="220" Margin="12,20,12,16" LastChildFill="False">
-            <TextBlock DockPanel.Dock="Top" Text="Quick Starts" FontSize="18" FontWeight="Bold" Margin="16,0,0,20"/>
+            <DockPanel x:Name="SideHeader" DockPanel.Dock="Top" Margin="0,0,0,16" LastChildFill="True">
+                <Button x:Name="SidebarToggle" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Click="OnSidebarToggle"
+                        Content="&#xE700;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Margin="2,0,8,0"/>
+                <TextBlock x:Name="SideTitle" Text="Quick Starts" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
             <StackPanel x:Name="SideItems" DockPanel.Dock="Top"/>
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="16,0">
-                <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="Connection" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxWidth="170"/>
-            </StackPanel>
+            <TextBlock x:Name="SideHint" DockPanel.Dock="Bottom" Style="{StaticResource Note}" Margin="16,0" FontSize="12" Text="Ctrl+1 to Ctrl+4 switch page. Ctrl+B folds this panel."/>
         </DockPanel>
 
         <!-- Everything the floating bar can blur lives in Page. -->
         <Grid x:Name="Page" Grid.Column="1" Background="{DynamicResource Bg}">
-            <DockPanel Margin="28,24,28,0">
-                <Border x:Name="NotRunning" DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,16" Visibility="Collapsed">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Start it" Click="OnStartBackground"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Quick Starts is not running" FontWeight="SemiBold"/>
-                            <TextBlock Style="{StaticResource Note}" Text="Your phone cannot reach this PC until it is."/>
+            <DockPanel Margin="28,14,28,0">
+                <!-- One place for the state of the background program, with the one thing that fixes it. -->
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6" LastChildFill="False">
+                    <Button x:Name="StatusChip" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Height="32" Padding="12,0,6,0" Click="OnStatus">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="13"/>
+                            <Border Background="{DynamicResource Soft}" CornerRadius="12" Padding="10,3" Margin="10,0,0,0">
+                                <TextBlock x:Name="StatusAction" Foreground="{DynamicResource Link}" FontWeight="SemiBold" FontSize="13"/>
+                            </Border>
                         </StackPanel>
-                    </DockPanel>
-                </Border>
+                    </Button>
+                </DockPanel>
+
+                <!-- The same header on every page: what it is, what it is for, and its main action. -->
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                    <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" VerticalAlignment="Bottom" Content="Add  ▾" Click="OnAddMenu"
+                            AutomationProperties.Name="Add an app"/>
+                    <StackPanel x:Name="ControlSwitchBox" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Visibility="Collapsed">
+                        <StackPanel Margin="0,0,12,0" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <TextBlock Text="Allow the mouse and keyboard" FontWeight="SemiBold" TextAlignment="Right"/>
+                            <TextBlock Style="{StaticResource Note}" FontSize="12" TextAlignment="Right" Text="Off until you turn it on"
+                                       ToolTip="Lets a paired phone move the pointer, click, scroll and type here. It cannot reach apps running as administrator, the lock screen or the sign-in screen. Also in the tray icon's menu."/>
+                        </StackPanel>
+                        <CheckBox x:Name="Control" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="OnControl" AutomationProperties.Name="Allow the mouse and keyboard"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock x:Name="PageTitle" FontSize="28" FontWeight="Bold"/>
+                        <TextBlock x:Name="PageSubtitle" Style="{StaticResource Note}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
 
                 <Grid>
-                    <!-- Apps -->
-                    <DockPanel x:Name="AppsPage">
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="8,0,0,0" Content="Add custom app" Click="OnAdd"/>
-                            <Grid DockPanel.Dock="Right" Width="240">
+                    <!-- Apps home: the list and the groups -->
+                    <DockPanel x:Name="AppsHome">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Button x:Name="SortButton" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="8,0,0,0" Click="OnSortMenu"
+                                    ToolTip="Sorting only changes this list. The phone keeps its own order."/>
+                            <Grid DockPanel.Dock="Right" Width="220">
                                 <TextBox x:Name="Search" Height="36" VerticalContentAlignment="Center" TextChanged="OnSearch" AutomationProperties.Name="Search apps"/>
                                 <TextBlock x:Name="SearchHint" Text="Search  (Ctrl+F)" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Muted}"/>
+                                <Button Content="&#x2715;" Click="OnClearSearch" HorizontalAlignment="Right" Width="30" Height="30" Margin="0,0,3,0" MinWidth="30" Padding="0" BorderThickness="0" Background="Transparent" Style="{StaticResource Secondary}" AutomationProperties.Name="Clear the search" Visibility="Collapsed" x:Name="ClearSearch"/>
                             </Grid>
-                            <TextBlock Text="Apps" FontSize="28" FontWeight="Bold" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="8,0,0,0" Content="Scan again" Click="OnRescan"/>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="8,0,0,0" Content="Pin from Start" Click="OnStartPins"
-                                    ToolTip="Pin the apps that are pinned in the Windows Start menu. Your own pins stay."/>
                             <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="TabApps" Style="{StaticResource Chip}" IsChecked="True" Checked="OnTab" Content="Apps"/>
+                                <RadioButton x:Name="TabGroups" Style="{StaticResource Chip}" Checked="OnTab" Content="Groups"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Apps -->
+                        <DockPanel x:Name="AppsPage">
+                            <StackPanel x:Name="FilterRow" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
                                 <RadioButton x:Name="FilterAll" Style="{StaticResource Chip}" IsChecked="True" Checked="OnFilter"/>
                                 <RadioButton x:Name="FilterCustom" Style="{StaticResource Chip}" Checked="OnFilter"/>
                                 <RadioButton x:Name="FilterHidden" Style="{StaticResource Chip}" Checked="OnFilter"/>
                             </StackPanel>
-                        </DockPanel>
-                        <TextBlock x:Name="DropHint" DockPanel.Dock="Bottom" Style="{StaticResource Note}" Margin="0,8,0,16"
-                                   Text="Drag a program, shortcut or folder onto this window to add it."/>
-                        <Border Style="{StaticResource Card}" Padding="0">
-                            <DockPanel>
-                                <Grid DockPanel.Dock="Top" Height="34" Margin="16,0,16,0" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Muted}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="44"/><ColumnDefinition/><ColumnDefinition Width="130"/>
-                                        <ColumnDefinition Width="84"/><ColumnDefinition Width="44"/><ColumnDefinition Width="44"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="1" Text="Name" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="2" Text="Source" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="3" Text="On phone" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="4" Text="Pin" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                </Grid>
-                                <Grid>
-                                    <ListBox x:Name="AppList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}"
-                                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                             VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling">
-                                        <ListBox.ItemContainerStyle>
-                                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                                <Setter Property="Padding" Value="12,0"/>
-                                                <Setter Property="Margin" Value="4,0"/>
-                                                <Setter Property="MinHeight" Value="0"/>
-                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                                <Setter Property="IsTabStop" Value="False"/>
-                                            </Style>
-                                        </ListBox.ItemContainerStyle>
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type local:AppRow}">
-                                                <Grid Height="44" Background="Transparent">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="44"/><ColumnDefinition/><ColumnDefinition Width="130"/>
-                                                        <ColumnDefinition Width="84"/><ColumnDefinition Width="44"/><ColumnDefinition Width="44"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Grid Width="32" Height="32" HorizontalAlignment="Left">
-                                                        <Border CornerRadius="8" Background="{DynamicResource Raised}" Visibility="{Binding LetterVisibility}">
-                                                            <TextBlock Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" FontSize="11"/>
-                                                        </Border>
-                                                        <Image Source="{Binding Icon}" Width="28" Height="28"/>
+                            <TextBlock x:Name="DropHint" DockPanel.Dock="Bottom" Style="{StaticResource Note}" Margin="0,8,0,16"
+                                       Text="Drag a program, shortcut or folder onto this window to add it. Sorting only changes this list; the phone keeps its own order."/>
+                            <Border Style="{StaticResource Card}" Padding="0">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" Height="34" Margin="16,0,16,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="44"/><ColumnDefinition/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="84"/><ColumnDefinition Width="44"/><ColumnDefinition Width="44"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="HeadName" Grid.Column="1" Style="{StaticResource HeaderButton}" Click="OnHeadName"/>
+                                        <Button x:Name="HeadSource" Grid.Column="2" Style="{StaticResource HeaderButton}" Click="OnHeadSource"/>
+                                        <Button x:Name="HeadAdded" Grid.Column="3" Style="{StaticResource HeaderButton}" Click="OnHeadAdded"/>
+                                        <TextBlock Grid.Column="4" Text="On phone" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                        <TextBlock Grid.Column="5" Text="Pin" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                                    </Grid>
+                                    <Grid>
+                                        <ListBox x:Name="AppList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}"
+                                                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling">
+                                            <ListBox.ItemContainerStyle>
+                                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                                    <Setter Property="Padding" Value="12,0"/>
+                                                    <Setter Property="Margin" Value="4,0"/>
+                                                    <Setter Property="MinHeight" Value="0"/>
+                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                    <Setter Property="IsTabStop" Value="False"/>
+                                                </Style>
+                                            </ListBox.ItemContainerStyle>
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type local:AppRow}">
+                                                    <Grid Height="44" Background="Transparent">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="44"/><ColumnDefinition/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/>
+                                                            <ColumnDefinition Width="84"/><ColumnDefinition Width="44"/><ColumnDefinition Width="44"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Grid Width="32" Height="32" HorizontalAlignment="Left">
+                                                            <Border CornerRadius="8" Background="{DynamicResource Raised}" Visibility="{Binding LetterVisibility}">
+                                                                <TextBlock Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" FontSize="11"/>
+                                                            </Border>
+                                                            <Image Source="{Binding Icon}" Width="28" Height="28"/>
+                                                        </Grid>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Source}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding AddedText}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                                                        <CheckBox Grid.Column="4" Style="{StaticResource Switch}" HorizontalAlignment="Left" IsChecked="{Binding Shown}" Click="OnShown"
+                                                                  AutomationProperties.Name="{Binding Name, StringFormat=Show {0} on the phone}"/>
+                                                        <Button Grid.Column="5" Style="{StaticResource IconButton}" Content="{Binding PinGlyph}" Click="OnPin"
+                                                                ToolTip="{Binding PinTip}" AutomationProperties.Name="{Binding PinName}"/>
+                                                        <Button Grid.Column="6" Style="{StaticResource IconButton}" Content="&#xE70F;" Click="OnEdit"
+                                                                ToolTip="Edit" AutomationProperties.Name="{Binding Name, StringFormat=Edit {0}}"/>
                                                     </Grid>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding Source}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
-                                                    <CheckBox Grid.Column="3" Style="{StaticResource Switch}" HorizontalAlignment="Left" IsChecked="{Binding Shown}" Click="OnShown"
-                                                              AutomationProperties.Name="{Binding Name, StringFormat=Show {0} on the phone}"/>
-                                                    <Button Grid.Column="4" Style="{StaticResource IconButton}" Content="{Binding PinGlyph}" Click="OnPin"
-                                                            ToolTip="{Binding PinTip}" AutomationProperties.Name="{Binding PinName}"/>
-                                                    <Button Grid.Column="5" Style="{StaticResource IconButton}" Content="&#xE70F;" Click="OnEdit"
-                                                            ToolTip="Edit" AutomationProperties.Name="{Binding Name, StringFormat=Edit {0}}"/>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                    <StackPanel x:Name="ListMessage" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32">
-                                        <ProgressBar x:Name="Busy" IsIndeterminate="False" Width="180" Margin="0,0,0,12"/>
-                                        <TextBlock x:Name="ListMessageTitle" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                        <TextBlock x:Name="ListMessageText" Style="{StaticResource Note}" TextAlignment="Center" MaxWidth="360"/>
-                                    </StackPanel>
-                                </Grid>
-                            </DockPanel>
-                        </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <StackPanel x:Name="ListMessage" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32">
+                                            <ProgressBar x:Name="Busy" IsIndeterminate="False" Width="180" Margin="0,0,0,12"/>
+                                            <TextBlock x:Name="ListMessageTitle" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock x:Name="ListMessageText" Style="{StaticResource Note}" TextAlignment="Center" MaxWidth="360"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DockPanel>
+                            </Border>
+                        </DockPanel>
+
+                        <!-- Groups -->
+                        <DockPanel x:Name="GroupsPage" Visibility="Collapsed">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <StackPanel Margin="0,0,0,100">
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12" Text="A group starts several apps with one tap on the phone, in the order you choose. Hold it on the phone to close them all."/>
+                                    <TextBlock x:Name="NoGroups" Style="{StaticResource Note}" Margin="0,0,0,12" Text="No groups yet."/>
+                                    <StackPanel x:Name="GroupList"/>
+                                    <Button Style="{StaticResource Primary}" HorizontalAlignment="Left" Content="New group" Click="OnNewGroup"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
                     </DockPanel>
 
-                    <!-- Groups -->
-                    <DockPanel x:Name="GroupsPage" Visibility="Collapsed">
-                        <TextBlock DockPanel.Dock="Top" Text="Groups" FontSize="28" FontWeight="Bold" Margin="0,0,0,14" Width="620" HorizontalAlignment="Center"/>
+                    <!-- Control home: the switch, the layout of the phone's screen, the key bar -->
+                    <DockPanel x:Name="ControlHome" Visibility="Collapsed">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <StackPanel Margin="0,0,0,100" HorizontalAlignment="Center" Width="620">
-                                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12" Text="A group starts several apps with one tap on the phone, in the order you choose. Hold it on the phone to close them all."/>
-                                <TextBlock x:Name="NoGroups" Style="{StaticResource Note}" Margin="0,0,0,12" Text="No groups yet."/>
-                                <StackPanel x:Name="GroupList"/>
-                                <Button Style="{StaticResource Primary}" HorizontalAlignment="Left" Content="New group" Click="OnNewGroup"/>
+                            <StackPanel Margin="0,0,0,100">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <RadioButton x:Name="TabLayout" Style="{StaticResource Chip}" IsChecked="True" Checked="OnControlTab" Content="Layout"/>
+                                    <RadioButton x:Name="TabKeys" Style="{StaticResource Chip}" Checked="OnControlTab" Content="Keys"/>
+                                </StackPanel>
+                                <StackPanel x:Name="LayoutTab">
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Layout on the phone"/>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10"
+                                           Text="Drag a panel to move it and pull its corner to resize it. Panels never overlap. While the phone keyboard is open, the key bar sits just above it."/>
+                                <ContentControl x:Name="LayoutHost" Margin="0,0,0,24" IsTabStop="False"/>
+
+                                </StackPanel>
+                                <StackPanel x:Name="KeysTab" Visibility="Collapsed">
+                                <Border x:Name="UndoBar" Visibility="Collapsed" Style="{StaticResource Card}" Padding="14,6,6,6" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="Undo" Click="OnUndo" Height="32"/>
+                                        <TextBlock x:Name="UndoText" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Key bar"/>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                                           Text="The bar as the phone draws it. Switch a key on and it appears here and in the phone preview on the Layout tab at once. Key changes reach the phone by themselves."/>
+                                <Border Style="{StaticResource Card}" Padding="12,8" Margin="0,0,0,10" MinHeight="48">
+                                    <WrapPanel x:Name="BarPreview" VerticalAlignment="Center" AutomationProperties.Name="Preview of the key bar"/>
+                                </Border>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button x:Name="AddShortcutButton" Style="{StaticResource Primary}" Content="Add  ▾" Click="OnAddKeyMenu" Margin="0,0,8,0" AutomationProperties.Name="Add a key or shortcut"/>
+                                    <Button Style="{StaticResource Secondary}" Content="More  ▾" Click="OnMoreKeyMenu" AutomationProperties.Name="More key bar actions"/>
+                                </WrapPanel>
+                                <Grid Margin="0,0,0,10" Width="300" HorizontalAlignment="Left">
+                                    <TextBox x:Name="KeyFilter" Height="36" VerticalContentAlignment="Center" TextChanged="OnKeyFilter" AutomationProperties.Name="Search your keys and shortcuts"/>
+                                    <TextBlock x:Name="KeyFilterHint" Text="Search your keys and shortcuts" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Muted}"/>
+                                    <Button Content="&#x2715;" Click="OnClearKeyFilter" HorizontalAlignment="Right" Width="30" Height="30" Margin="0,0,3,0" MinWidth="30" Padding="0" BorderThickness="0" Background="Transparent" Style="{StaticResource Secondary}" AutomationProperties.Name="Clear the search" Visibility="Collapsed" x:Name="ClearKeyFilter"/>
+                                </Grid>
+                                <TextBlock x:Name="NoShortcuts" Style="{StaticResource Note}" Margin="0,0,0,12" Text="Nothing here. Add a key or shortcut, or restore the original bar."/>
+                                <TextBlock x:Name="ShownCount" Style="{StaticResource Note}" Margin="0,0,0,8"/>
+                                <TextBlock x:Name="OnHeader" Style="{StaticResource CardTitle}" Text="On the bar" Margin="0,4,0,6"/>
+                                <StackPanel x:Name="ShortcutList"/>
+                                <TextBlock x:Name="OffHeader" Style="{StaticResource CardTitle}" Text="Not on the bar" Margin="0,12,0,6"/>
+                                <StackPanel x:Name="OffList"/>
+                                </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
                     </DockPanel>
 
-                    <!-- Phones -->
+                    <!-- Phones home: who may connect -->
                     <DockPanel x:Name="PhonesPage" Visibility="Collapsed">
-                        <TextBlock DockPanel.Dock="Top" Text="Phones" FontSize="28" FontWeight="Bold" Margin="0,0,0,14"/>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <Grid Margin="0,0,0,100">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                            <StackPanel Margin="0,0,0,100">
+                                <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,16">
+                                    <DockPanel>
+                                        <CheckBox x:Name="Remote" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnRemote" AutomationProperties.Name="Phone access"/>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource CardTitle}" Text="Phone access"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Let paired phones connect: start and close apps, power controls, everything from the phone. Turn off to make paired phones wait. Also in the tray icon's menu."/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource Card}" VerticalAlignment="Top">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource CardTitle}" Text="Pair a new phone" Margin="0,0,0,12"/>
                                         <Border x:Name="CodeBox" Background="White" CornerRadius="12" Padding="8" HorizontalAlignment="Center" Visibility="Collapsed">
@@ -155,28 +239,52 @@
                                         <StackPanel x:Name="Devices"/>
                                     </StackPanel>
                                 </Border>
-                            </Grid>
-                        </ScrollViewer>
-                    </DockPanel>
-
-                    <!-- Plugins -->
-                    <DockPanel x:Name="PluginsPage" Visibility="Collapsed">
-                        <TextBlock DockPanel.Dock="Top" Text="Plugins" FontSize="28" FontWeight="Bold" Margin="0,0,0,14" Width="620" HorizontalAlignment="Center"/>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <StackPanel Margin="0,0,0,100" HorizontalAlignment="Center" Width="620">
-                                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,12" Text="Plugins add choices for one app, such as which Steam account to start. They are installed only here, never from the phone."/>
-                                <TextBlock x:Name="NoPlugins" Style="{StaticResource Note}" Margin="0,0,0,12" Text="No plugins yet."/>
-                                <StackPanel x:Name="PluginList"/>
-                                <Button Style="{StaticResource Primary}" HorizontalAlignment="Left" Content="Install plugin…" Click="OnInstallPlugin"/>
+                                </Grid>
                             </StackPanel>
                         </ScrollViewer>
                     </DockPanel>
 
-                    <!-- Help -->
-                    <DockPanel x:Name="HelpPage" Visibility="Collapsed">
-                        <TextBlock DockPanel.Dock="Top" Text="Help" FontSize="28" FontWeight="Bold" Margin="0,0,0,14" Width="620" HorizontalAlignment="Center"/>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel Margin="0,0,0,100" HorizontalAlignment="Center" Width="620">
+                    <!-- Settings home: this PC, plugins, help, about -->
+                    <DockPanel x:Name="SettingsHome" Visibility="Collapsed">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel Margin="0,0,0,100">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <RadioButton x:Name="STabPc" Style="{StaticResource Chip}" IsChecked="True" Checked="OnSettingsTab" Content="This PC"/>
+                                    <RadioButton x:Name="STabPlugins" Style="{StaticResource Chip}" Checked="OnSettingsTab" Content="Plugins"/>
+                                    <RadioButton x:Name="STabHelp" Style="{StaticResource Chip}" Checked="OnSettingsTab" Content="Help"/>
+                                    <RadioButton x:Name="STabAbout" Style="{StaticResource Chip}" Checked="OnSettingsTab" Content="About"/>
+                                </StackPanel>
+                                <StackPanel x:Name="SPc">
+                                <Border Style="{StaticResource Card}" Padding="16,12">
+                                    <DockPanel>
+                                        <CheckBox x:Name="Startup" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnStartup" AutomationProperties.Name="Start with Windows"/>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource CardTitle}" Text="Start with Windows"/>
+                                            <TextBlock x:Name="StartupNote" Style="{StaticResource Note}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardTitle}" Text="Navigation style"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <RadioButton x:Name="UseSidebar" Style="{StaticResource Chip}" Content="Sidebar" Checked="OnStyle"/>
+                                            <RadioButton x:Name="UseFloating" Style="{StaticResource Chip}" Content="Floating bar" Checked="OnStyle"/>
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="The floating bar matches the phone app. It turns solid when Windows transparency is off."/>
+                                    </StackPanel>
+                                </Border>
+
+                                </StackPanel>
+                                <StackPanel x:Name="SPlugins" Visibility="Collapsed">
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Plugins" Margin="0,0,0,4"/>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="Plugins add choices for one app, such as which Steam account to start. They are installed only here, never from the phone."/>
+                                <TextBlock x:Name="NoPlugins" Style="{StaticResource Note}" Margin="0,0,0,12" Text="No plugins yet."/>
+                                <StackPanel x:Name="PluginList"/>
+                                <Button Style="{StaticResource Secondary}" HorizontalAlignment="Left" Content="Install plugin…" Click="OnInstallPlugin"/>
+
+                                </StackPanel>
+                                <StackPanel x:Name="HelpPage" Visibility="Collapsed">
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource CardTitle}" Text="Get started"/>
@@ -216,13 +324,24 @@
                                         <TextBlock Text="Hide an app" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
                                         <TextBlock Style="{StaticResource Note}" Text="Switch off On phone on the Apps page. A hidden app cannot be started from the phone either."/>
                                         <TextBlock Text="Add your own" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
-                                        <TextBlock Style="{StaticResource Note}" Text="Add custom app, or drag a program, shortcut or folder onto this window. Web addresses work too."/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Add, then Custom app, or drag a program, shortcut or folder onto this window. Web addresses work too."/>
                                         <TextBlock Text="Start several at once" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
-                                        <TextBlock Style="{StaticResource Note}" Text="Make a group on the Groups page. It appears above the apps on the phone."/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Make a group on the Apps page, under Groups. It appears above the apps on the phone."/>
                                         <TextBlock Text="Lock, restart or shut down" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
                                         <TextBlock Style="{StaticResource Note}" Text="From the PC tab on the phone, after a confirmation. Unsaved work holds up a restart until you answer it here."/>
                                         <TextBlock Text="Stop remote control for a while" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
-                                        <TextBlock Style="{StaticResource Note}" Text="Turn off Allow remote control in Settings, or use the tray icon's menu."/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Turn off Phone access on the Phones page, or use the tray icon's menu."/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardTitle}" Text="Control this PC from your phone"/>
+                                        <TextBlock Text="Switch it on" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Turn on Allow the mouse and keyboard on the Control page, or in the tray icon's menu. It is off until you do."/>
+                                        <TextBlock Text="Use the Control screen" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="One finger moves the pointer and a tap clicks. Two fingers scroll or right-click. Tap and then move to drag. The bar under the pad switches windows."/>
+                                        <TextBlock Text="Choose the keys on the bar" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap"/>
+                                        <TextBlock Style="{StaticResource Note}" Text="Open the Control page. Under Key bar, switch keys and shortcuts on or off, or add your own. Under Layout, place the touchpad, scroll bar, Windows bar, click buttons and keyboard where you want them. A button can run several steps, such as Win+R, then type notepad, then Enter."/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Card}" Margin="0,12,0,0">
@@ -240,44 +359,10 @@
                                         <TextBlock Style="{StaticResource Note}" Text="If it starts through a launcher, open Edit and fill in its program name under Advanced."/>
                                     </StackPanel>
                                 </Border>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </DockPanel>
+                                </StackPanel>
 
-                    <!-- Settings -->
-                    <DockPanel x:Name="SettingsPage" Visibility="Collapsed">
-                        <TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="28" FontWeight="Bold" Margin="0,0,0,14" Width="620" HorizontalAlignment="Center"/>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <StackPanel Margin="0,0,0,100" HorizontalAlignment="Center" Width="620">
+                                <StackPanel x:Name="SAbout" Visibility="Collapsed">
                                 <Border Style="{StaticResource Card}">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource CardTitle}" Text="Navigation style"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                            <RadioButton x:Name="UseSidebar" Style="{StaticResource Chip}" Content="Sidebar" Checked="OnStyle"/>
-                                            <RadioButton x:Name="UseFloating" Style="{StaticResource Chip}" Content="Floating bar" Checked="OnStyle"/>
-                                        </StackPanel>
-                                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="The floating bar matches the phone app. It turns solid when Windows transparency is off."/>
-                                    </StackPanel>
-                                </Border>
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                                    <DockPanel>
-                                        <CheckBox x:Name="Startup" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnStartup" AutomationProperties.Name="Start with Windows"/>
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource CardTitle}" Text="Start with Windows"/>
-                                            <TextBlock x:Name="StartupNote" Style="{StaticResource Note}"/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Border>
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                                    <DockPanel>
-                                        <CheckBox x:Name="Remote" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnRemote" AutomationProperties.Name="Allow remote control"/>
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource CardTitle}" Text="Allow remote control"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Turn off to make paired phones wait. Also in the tray icon's menu."/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Border>
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                                     <StackPanel>
                                         <DockPanel>
                                             <Image x:Name="Logo" DockPanel.Dock="Left" Width="56" Height="56" Margin="0,0,14,0"/>
@@ -295,6 +380,7 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
+                                </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
                     </DockPanel>

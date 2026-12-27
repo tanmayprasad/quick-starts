@@ -21,13 +21,13 @@ void main() {
   testWidgets('a destination that is not built yet is dimmed, says so, and explains when tapped', (tester) async {
     final handle = tester.ensureSemantics();
     await phone(tester);
-    expect(find.text('Soon'), findsNWidgets(2));
-    expect(find.bySemanticsLabel('Control, coming soon'), findsOneWidget);
+    expect(find.text('Soon'), findsOneWidget);
     expect(find.bySemanticsLabel('Dock, coming soon'), findsOneWidget);
+    expect(find.bySemanticsLabel('Control'), findsWidgets, reason: 'Control is built and is not marked');
 
-    await tester.tap(find.byTooltip('Control, coming soon'));
+    await tester.tap(find.byTooltip('Dock, coming soon'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('touchpad and keyboard'), findsOneWidget);
+    expect(find.textContaining('turn the phone into a dock', findRichText: true).evaluate().isEmpty && find.textContaining('dock with several screens').evaluate().isEmpty, isFalse);
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
     expect(find.text('Apps'), findsNothing, reason: 'the selection did not move; the Apps screen is still showing');
@@ -86,7 +86,7 @@ void main() {
   testWidgets('every destination has a label for screen readers', (tester) async {
     final handle = tester.ensureSemantics();
     await phone(tester);
-    for (final label in ['Apps', 'Control, coming soon', 'Dock, coming soon']) {
+    for (final label in ['Apps', 'Control', 'Dock, coming soon']) {
       expect(find.bySemanticsLabel(label), findsWidgets);
     }
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

@@ -1,7 +1,7 @@
 namespace QuickStarts.Core;
 
 /// <summary>An app the user added on the PC. The phone only ever learns its id and name.</summary>
-public sealed record CustomApp(string Id, string Name, string Path, string Arguments = "", string WorkingDirectory = "");
+public sealed record CustomApp(string Id, string Name, string Path, string Arguments = "", string WorkingDirectory = "", long Added = 0);
 
 /// <summary>
 /// What the user changed about the app list. The manager writes it and asks for a refresh.
@@ -49,16 +49,17 @@ public static class CategoryRules
             : AppCategories.Classify(name, target, parsingName, folder);
 }
 
-/// <summary>Closing a window leaves some apps running in the tray. For these, close also ends the program.</summary>
+/// <summary>
+/// Closing a window leaves some apps running in the tray. Every program now quits completely when closed from the phone,
+/// unless the user switched that off for it.
+/// </summary>
 public static class QuitRules
 {
     /// <summary>Only a program of its own can be quit: not Store apps, addresses or folders, and never the desktop.</summary>
     public static bool CanQuit(string target) => target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
         && !Path.GetFileName(target).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase);
 
-    public static bool ByDefault(string parsingName, string target) =>
-        Path.GetFileName(target).ToLowerInvariant() is "discord.exe" or "steam.exe"
-        || parsingName.Equals("com.squirrel.Discord.Discord", StringComparison.OrdinalIgnoreCase);
+    public static bool ByDefault(string parsingName, string target) => true;
 
     public static bool Applies(Customizations user, string id, string parsingName, string target) =>
         CanQuit(target) && (user.Quit != null && user.Quit.TryGetValue(id, out var chosen) ? chosen : ByDefault(parsingName, target));

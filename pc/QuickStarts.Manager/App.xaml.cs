@@ -29,6 +29,7 @@ public partial class App : Application
         Set("Text", "#1B1D2A", "#E8E9F2");
         Set("Muted", "#565B6E", "#A5A9BD");
         Set("Line", "#DDDFEA", "#333749");
+        Set("ControlBorder", "#7C8199", "#6B7089");   // edges of controls: 3:1 against the surfaces they sit on
         Set("Accent", "#4F46E5", "#4F46E5");
         Set("Link", "#4338CA", "#A5B4FC");
         Set("Soft", "#E7E7FD", "#2B2C57");

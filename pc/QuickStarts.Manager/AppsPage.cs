@@ -1,3 +1,4 @@
+using System.Windows.Automation;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +12,9 @@ public sealed class AppRow(ScanEntry app, bool shown, bool pinned, BitmapImage? 
     public string Id { get; } = app.Id;
     public string Name { get; } = app.Name;
     public string Source { get; } = app.Kind switch { "custom" => "Added by you", "store" => "Store app", _ => "Desktop app" };
+    /// <summary>When the app's shortcut or program was created, in Unix seconds; 0 when unknown. Only orders the list here.</summary>
+    public long Created { get; } = app.Created;
+    public string AddedText => Created == 0 ? "" : DateTimeOffset.FromUnixTimeSeconds(Created).LocalDateTime.ToString("d MMM yyyy");
     public bool IsCustom { get; } = app.Kind == "custom";
     public string Initials => Name.Length >= 2 ? Name[..2] : Name;
     public bool Shown { get; set; } = shown;
@@ -27,6 +31,8 @@ public partial class MainWindow
 {
     private readonly Dictionary<string, BitmapImage?> _icons = [];
     private List<AppRow> _rows = [];
+    private SortKey _sortKey = AppSort.Default.Key;
+    private bool _sortDescending = AppSort.Default.Descending;
     private string _loaded = "";
 
     private static string PinPath => Path.Combine(DataDir.Default, "pins.txt");
@@ -74,20 +80,29 @@ public partial class MainWindow
     {
         if (AppList == null || FilterHidden == null) return;
         FilterAll.Content = $"All  {_rows.Count}";
-        FilterCustom.Content = $"Added by you  {_rows.Count(r => r.IsCustom)}";
-        FilterHidden.Content = $"Hidden  {_rows.Count(r => !r.Shown)}";
+        var custom = _rows.Count(r => r.IsCustom);
+        var hidden = _rows.Count(r => !r.Shown);
+        FilterCustom.Content = $"Added by you  {custom}";
+        FilterHidden.Content = $"Hidden  {hidden}";
+        // An empty group is dimmed, not hidden: it can still be chosen, and it says "none" to a screen reader.
+        FilterCustom.Opacity = custom == 0 ? 0.55 : 1;
+        FilterHidden.Opacity = hidden == 0 ? 0.55 : 1;
+        AutomationProperties.SetName(FilterCustom, custom == 0 ? "Added by you, none" : $"Added by you, {custom}");
+        AutomationProperties.SetName(FilterHidden, hidden == 0 ? "Hidden, none" : $"Hidden, {hidden}");
 
         var text = Search.Text.Trim();
-        var shown = _rows.Where(r => r.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+        var shown = AppSort.Order(_rows.Where(r => r.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase)
                                      && (FilterCustom.IsChecked != true || r.IsCustom)
-                                     && (FilterHidden.IsChecked != true || !r.Shown)).ToList();
+                                     && (FilterHidden.IsChecked != true || !r.Shown)), _sortKey, _sortDescending, r => r.Name, r => r.Source, r => r.Created);
+        ShowSort();
         AppList.ItemsSource = shown;
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClearSearch.Visibility = Search.Text.Length == 0 || TabGroups.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
 
         var (title, detail) = _rows.Count == 0 ? ("Finding your apps", "This takes a few seconds the first time.")
-            : text.Length > 0 && shown.Count == 0 ? ("No app by that name", "Check the spelling, or add it with “Add custom app”.")
+            : text.Length > 0 && shown.Count == 0 ? ("No app by that name", "Check the spelling, or add it with Add, then Custom app.")
             : shown.Count > 0 ? ("", "")
-            : FilterCustom.IsChecked == true ? ("Nothing added yet", "Add a program, folder or website with “Add custom app”.")
+            : FilterCustom.IsChecked == true ? ("Nothing added yet", "Add a program, folder or website with Add, then Custom app.")
             : ("Nothing is hidden", "Switch an app off to keep it from your phone.");
         ListMessage.Visibility = title.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Animated only while shown: a hidden indeterminate bar would still use the processor.
@@ -98,12 +113,104 @@ public partial class MainWindow
         ListMessageText.Text = detail;
     }
 
+    // ---- sorting: only this list, never the phone ----
+
+    private static readonly (SortKey Key, bool Descending, string Label)[] SortChoices =
+    [
+        (SortKey.Added, true, "Added, newest first"), (SortKey.Added, false, "Added, oldest first"),
+        (SortKey.Name, false, "Name, A to Z"), (SortKey.Name, true, "Name, Z to A"), (SortKey.Source, false, "Source"),
+    ];
+
+    private void OnClearSearch(object sender, RoutedEventArgs e)
+    {
+        Search.Clear();
+        Search.Focus();
+    }
+
+    private void ShowSort()
+    {
+        var label = SortChoices.FirstOrDefault(c => c.Key == _sortKey && c.Descending == _sortDescending).Label ?? "Added, newest first";
+        SortButton.Content = "Sort  ▾";
+        AutomationProperties.SetName(SortButton, $"Sort, now {label}");
+        string Arrow(SortKey key) => _sortKey == key ? (_sortDescending ? "  ↓" : "  ↑") : "";
+        HeadName.Content = "Name" + Arrow(SortKey.Name);
+        HeadSource.Content = "Source" + Arrow(SortKey.Source);
+        HeadAdded.Content = "Added" + Arrow(SortKey.Added);
+    }
+
+    private void SetSort(SortKey key, bool descending)
+    {
+        _sortKey = key;
+        _sortDescending = descending;
+        AppSort.Save(DataDir.Default, key, descending);
+        Filter();
+    }
+
+    /// <summary>A column heading sorts by it; pressing it again reverses the order. A first press sorts newest first for dates, A to Z for text.</summary>
+    private void HeadClick(SortKey key) => SetSort(key, _sortKey == key ? !_sortDescending : key == SortKey.Added);
+
+    private void OnHeadName(object sender, RoutedEventArgs e) => HeadClick(SortKey.Name);
+    private void OnHeadSource(object sender, RoutedEventArgs e) => HeadClick(SortKey.Source);
+    private void OnHeadAdded(object sender, RoutedEventArgs e) => HeadClick(SortKey.Added);
+
+    private void OnSortMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = SortButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var (key, descending, label) in SortChoices)
+        {
+            var item = new MenuItem { Header = label, IsCheckable = true, IsChecked = key == _sortKey && descending == _sortDescending };
+            item.Click += (_, _) => SetSort(key, descending);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    // ---- the Add menu and the Apps / Groups tabs ----
+
+    private void OnAddMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = AddButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Item(string title, string note, RoutedEventHandler click)
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(new TextBlock { Text = title });
+            var sub = new TextBlock { Text = note, FontSize = 12 };
+            sub.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            panel.Children.Add(sub);
+            var item = new MenuItem { Header = panel };
+            item.Click += click;
+            AutomationProperties.SetName(item, title);
+            menu.Items.Add(item);
+        }
+        Item("Custom app", "A program, file, folder or address", OnAdd);
+        Item("Pin from Start", "Apps pinned in the Windows Start menu", OnStartPins);
+        Item("Scan again", "Find newly installed apps", OnRescan);
+        menu.IsOpen = true;
+    }
+
+    private void OnTab(object sender, RoutedEventArgs e)
+    {
+        if (TabGroups == null) return;
+        ShowTab();
+    }
+
+    private void ShowTab()
+    {
+        var groups = TabGroups.IsChecked == true;
+        AppsPage.Visibility = groups ? Visibility.Collapsed : Visibility.Visible;
+        GroupsPage.Visibility = groups ? Visibility.Visible : Visibility.Collapsed;
+        Search.Visibility = SearchHint.Visibility = SortButton.Visibility = groups ? Visibility.Collapsed : Visibility.Visible;
+        if (!groups) SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (groups) ShowGroups();
+        TabGroups.Content = $"Groups  {AppGroup.Load(DataDir.Default).Count}";
+    }
+
     private void OnSearch(object sender, TextChangedEventArgs e) => Filter();
     private void OnFilter(object sender, RoutedEventArgs e) => Filter();
 
     private async void OnRescan(object sender, RoutedEventArgs e)
     {
-        var button = (Button)sender;
+        var button = sender as Button ?? AddButton;
         button.IsEnabled = false;
         button.Content = "Scanning…";
         try
@@ -114,7 +221,7 @@ public partial class MainWindow
         catch (IOException) { }
         _loaded = "";
         LoadApps();
-        button.Content = "Scan again";
+        button.Content = button == AddButton ? "Add  ▾" : "Scan again";
         button.IsEnabled = true;
     }
 
@@ -153,7 +260,7 @@ public partial class MainWindow
     /// <summary>Asks Windows for the Start menu's pinned apps and pins the same ones for the phone.</summary>
     private async void OnStartPins(object sender, RoutedEventArgs e)
     {
-        var button = (Button)sender;
+        var button = sender as Button ?? AddButton;
         button.IsEnabled = false;
         button.Content = "Reading Start…";
         try
@@ -199,7 +306,7 @@ public partial class MainWindow
         }
         finally
         {
-            button.Content = "Pin from Start";
+            button.Content = button == AddButton ? "Add  ▾" : "Pin from Start";
             button.IsEnabled = true;
         }
     }
@@ -209,7 +316,7 @@ public partial class MainWindow
     private void Add(string path)
     {
         var name = path.Length == 0 ? "" : Path.GetFileNameWithoutExtension(path.TrimEnd('\\'));
-        var dialog = new AppDialog(new CustomApp("c" + Guid.NewGuid().ToString("N")[..15], name, path), custom: true, processName: "", isNew: true,
+        var dialog = new AppDialog(new CustomApp("c" + Guid.NewGuid().ToString("N")[..15], name, path, Added: DateTimeOffset.UtcNow.ToUnixTimeSeconds()), custom: true, processName: "", isNew: true,
             automatic: path.Length == 0 ? "" : AppCategories.NameOf(AppCategories.Classify(name, path))) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         var same = Customizations.Load(DataDir.Default).Custom.Find(a =>
@@ -278,7 +385,7 @@ public partial class MainWindow
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return;
         if (files[0].EndsWith(".qsplugin", StringComparison.OrdinalIgnoreCase))
         {
-            Go("Plugins");
+            Go("Settings");
             _ = InstallPluginAsync(files[0]);
             return;
         }

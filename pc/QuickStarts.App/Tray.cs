@@ -10,7 +10,7 @@ namespace QuickStarts.App;
 public static unsafe partial class Tray
 {
     private const uint Callback = 0x8000 + 1;   // WM_APP + 1
-    private const int Open = 1, Pause = 2, Exit = 3;
+    private const int Open = 1, Pause = 2, Exit = 3, AllowControl = 4;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WindowClass
@@ -72,15 +72,21 @@ public static unsafe partial class Tray
     private static nint _window, _icon;
     private static uint _taskbarCreated;
     private static Func<bool> _isPaused = () => false;
+    private static Func<bool> _isControlAllowed = () => false;
+    private static Func<bool> _isControlling = () => false;
     private static Action<int> _choose = _ => { };
 
-    public static void Run(Action openManager, Func<bool> isPaused, Action<bool> setPaused, Action exit)
+    public static void Run(Action openManager, Func<bool> isPaused, Action<bool> setPaused, Func<bool> isControlAllowed,
+        Action<bool> setControlAllowed, Func<bool> isControlling, Action exit)
     {
         _isPaused = isPaused;
+        _isControlAllowed = isControlAllowed;
+        _isControlling = isControlling;
         _choose = choice =>
         {
             if (choice == Open) openManager();
             else if (choice == Pause) setPaused(!isPaused());
+            else if (choice == AllowControl) setControlAllowed(!isControlAllowed());
             else if (choice == Exit) { exit(); PostQuitMessage(0); }
         };
         ExtractIconExW(Environment.ProcessPath!, 0, out _, out _icon, 1);
@@ -100,9 +106,15 @@ public static unsafe partial class Tray
     private static IconData Data()
     {
         var data = new IconData { Size = (uint)sizeof(IconData), Window = _window, Id = 1, Flags = 0x1 | 0x2 | 0x4, CallbackMessage = Callback, Icon = _icon };
-        var tip = _isPaused() ? "Quick Starts (paused)" : "Quick Starts";
+        var tip = _isPaused() ? "Quick Starts (paused)" : _isControlling() ? "Quick Starts (phone controlling)" : "Quick Starts";
         for (var i = 0; i < tip.Length; i++) data.Tip[i] = tip[i];
         return data;
+    }
+
+    /// <summary>Redraws the tip, for a change that did not come from the menu. Safe to call from any thread.</summary>
+    public static void Refresh()
+    {
+        if (_window != 0) Show(add: false);
     }
 
     private static void Show(bool add)
@@ -124,7 +136,8 @@ public static unsafe partial class Tray
     {
         var menu = CreatePopupMenu();
         AppendMenuW(menu, 0, Open, "Open Quick Starts");
-        AppendMenuW(menu, _isPaused() ? 0x8u /* checked */ : 0u, Pause, "Pause remote control");
+        AppendMenuW(menu, _isControlAllowed() ? 0x8u : 0u, AllowControl, "Allow the mouse and keyboard");
+        AppendMenuW(menu, _isPaused() ? 0x8u /* checked */ : 0u, Pause, "Pause phone access");
         AppendMenuW(menu, 0x800 /* separator */, 0, null);
         AppendMenuW(menu, 0, Exit, "Exit");
         GetCursorPos(out var at);

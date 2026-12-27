@@ -67,6 +67,8 @@ public sealed class LocalAgent(Catalogue catalogue, Actions actions, PluginHost 
                 // Asked every few seconds while the phone app is on screen: windows only, no app scan.
                 "running" => new IpcReply(true, Ids: [.. actions.Running(refresh: false)], Data: catalogue.Revision()),
                 "groups" => new IpcReply(true, Groups: catalogue.Groups()),
+                "shortcuts" => new IpcReply(true, Shortcuts: catalogue.Shortcuts()),
+                "layout" => new IpcReply(true, Layout: catalogue.Layout()),
                 "apps" => new IpcReply(true, Apps: catalogue.Snapshot(actions.Running())),
                 "start" => Result(actions.Start(request.Arg ?? "")),
                 "close" => Result(actions.Close(request.Arg ?? "", request.Flag)),

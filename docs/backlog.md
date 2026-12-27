@@ -45,7 +45,7 @@ Sprint 1 review: pairing by QR, real icons and reconnect after restart work on t
 - [~] 3.3 After a reboot and sign-in the phone connects with no action.
 - [ ] 3.3a Install as a Windows service: data in ProgramData and pipes with explicit access rules (both are per-user for now).
 - [x] 3.3b Publish service and agent as NativeAOT and re-check the memory budget.
-- [~] 3.4 Tray icon: status, Open, Pause remote control, Exit.
+- [~] 3.4 Tray icon: status, Open, Pause phone access, Exit.
 - [~] 3.5 Choose Sidebar (default) or Floating bar in Settings; the choice is remembered.
 
 `[~]`: built; waiting for your check. 3.3 uses a per-user startup entry (Settings). Custom apps reach the phone on its next refresh; live push is Sprint 5. Published build idles at about 25 MB, and NativeAOT was done in Sprint 3.5.
@@ -130,15 +130,29 @@ Goal: make room for Control and Dock, and make the app drawer easier to use. Dem
 
 Left out on purpose: combining filters (for example Open and Games), changing a category from the phone, and one list for Pinned, Open and All apps (an app can show in more than one section). Ask users before changing these.
 
-## Sprint 10: Control (planned)
+## Sprint 10: Control
 
-The phone as touchpad and keyboard.
+The phone as touchpad and keyboard. Docs: `protocol.md` (Control), `user-guide.md`, `security-review.md`.
 
-- [ ] 10.1 Input channel: small messages, low delay, only for a paired and unpaused phone; limits on rate.
-- [ ] 10.2 Move, tap to click, two-finger scroll, hold and drag, left and right buttons.
-- [ ] 10.3 Keyboard: text, special keys (Esc, Tab, Ctrl, Alt, Win, arrows, function keys), shortcuts.
-- [ ] 10.4 A switch on the PC to turn it off (off by default until the user turns it on), and the tray shows when it is in use.
-- [ ] 10.5 Limits stated in the guide: no lock screen, no elevated windows, no secure desktop.
+- [x] 10.1 Input channel: a WebSocket on the existing listener, small frames, only for a paired and unpaused phone, with a rate limit and a silence timeout.
+- [x] 10.2 Move, tap to click, two-finger tap to right-click, two-finger scroll, tap-then-move to drag, left and right buttons, a scroll strip.
+- [x] 10.3 Keyboard: the phone's own keyboard, a key bar (Esc, Tab, arrows, Delete, F1 to F12, sticky Ctrl, Alt, Shift, Win), and shortcuts you can add, edit, reorder and remove.
+- [x] 10.4 Off until switched on at the PC (tray menu and manager Settings); the tray tip says when a phone is controlling.
+- [x] 10.5 Limits in the guide: no administrator windows, lock screen or sign-in screen.
+- [x] 10.6 Protection against accidental touches: ignore palms, ignore the screen edges, a dead zone, tap to click off, a pad lock.
+- [x] 10.7 Haptic feedback like the Steam Deck's trackpads, with settings to turn it off or make it stronger.
+- [x] 10.10 Settings in one place: a Settings screen in the phone's menu (touchpad, window switching, haptics).
+- [x] 10.11 Shortcuts are set on the PC (the manager's Shortcuts page, `shortcuts.json`), served by `GET /api/v1/shortcuts`, and shown in a bar above the keyboard with the key bar under it; the phone has no shortcut editor.
+- [x] 10.12 A Windows strip beside the scroll strip: sliding steps through windows like Alt and Tab, lifting picks one; sensitivity is a setting.
+- [x] 10.13 Haptics use the phone's own click, tick and heavy click (a click was silent with Flutter's lightest effect); the keyboard no longer closes at once.
+- [x] 10.14 One bar instead of two rows, chosen on the PC (Key bar page: a switch per key or shortcut, Show all, Hide all); nothing switched on means no bar. The keyboard button is at the bar's end; the Windows bar is horizontal under the pad.
+- [x] 10.17 Round 5: PC app rebuilt as four homes (Apps with Groups, Control, Phones, Settings with Plugins, Help, About), one status chip, Add menu, sorting with Added date (default newest first, PC only), every program quits completely by default, Control layout grid with drag and resize and live phone preview, keyboard pill, scroll bar panel, live key bar, shortcut dialog with Record and Wait steps, Common shortcuts menu, phone pointer acceleration. [~] real-device check of the grid and the keyboard pill.
+- [x] 10.16 Round 3: ticks closer together (Tick spacing Fine/Normal/Wide, up to 30 a second, Sweep to try it); the pill gives way to the keyboard; shortcuts with several steps (keys and typed text); PC app critique: Phone access settings reworded and ordered, one page layout, bar preview, Help for Control.
+- [x] 10.15 Haptics also answer a touch and movement (Feel touch, Feel movement), clicks use the heavy impact that this phone shows clearly, and Settings has a Try it row.
+- [~] 10.8 Checked on a real PC and phone: the PC side is checked end to end by `scripts\e2e.ps1 -Control`; touch, haptics and typing need a hand on the phone.
+- [ ] 10.9 Keep the screen awake while Control is open (needs a small plugin, for example `wakelock_plus`; not added yet).
+
+Left out on purpose: three-finger swipes, our own on-screen keyboard, macros, per-phone permission, a phone-wide Settings screen.
 
 ## Sprint 11: Dock (planned)
 

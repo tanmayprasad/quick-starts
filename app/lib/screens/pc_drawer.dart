@@ -44,6 +44,7 @@ class PcDrawer extends StatelessWidget {
           item(options.reconnect),
           if (options.power.isNotEmpty) ...[divider, for (final o in options.power) item(o)],
           divider,
+          item(options.settings),
           item(options.about),
           divider,
           item(options.forget),

@@ -8,6 +8,10 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'control_channel.dart';
+import 'layout.dart';
+import 'shortcuts.dart';
+
 /// What the QR code on the PC carries.
 class PairingCode {
   PairingCode({required this.id, required this.name, required this.hosts, required this.port, required this.pin, required this.secret, required this.mac});
@@ -171,6 +175,12 @@ abstract class PcApi {
 
   Future<List<PcGroup>> groups();
 
+  /// The shortcuts the user set on the PC. An older PC has none to send: throws [PcError] with status 404.
+  Future<List<Shortcut>> shortcuts();
+
+  /// How the user laid out the Control screen on the PC. An older PC has none: throws [PcError] with status 404.
+  Future<ControlLayout> layout();
+
   /// Starts the group's apps in order, or closes them all.
   Future<List<GroupResult>> runGroup(String id, {required bool close});
 
@@ -188,6 +198,9 @@ abstract class PcApi {
 
   /// Returns the result ("started", "focused", "notFocused" or "done") and what the plugin wants to say.
   Future<(String, String?)> act(String id, String actionId);
+
+  /// Opens the Control connection. Throws [PcError] ("controlOff", "paused", "notSignedIn"...) with words for the person.
+  Future<ControlChannel> openControl();
   void close();
 }
 
@@ -286,10 +299,39 @@ class PinnedClient implements PcApi {
       ((await _json('GET', '/api/v1/groups')) as List).map((e) => PcGroup.fromJson(e as Map<String, dynamic>)).toList();
 
   @override
+  Future<List<Shortcut>> shortcuts() async => parseShortcuts(await _json('GET', '/api/v1/shortcuts'));
+
+  @override
+  Future<ControlLayout> layout() async => ControlLayout.parse(await _json('GET', '/api/v1/layout'));
+
+  @override
   Future<List<GroupResult>> runGroup(String id, {required bool close}) async {
     // Waits between apps and plugin switches add up.
     final j = await _json('POST', '/api/v1/groups/$id/${close ? 'close' : 'start'}', timeout: const Duration(minutes: 5));
     return (j as List).map((e) => GroupResult.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<ControlChannel> openControl() async {
+    try {
+      // The same pinned client, so the same certificate is the only one accepted.
+      final socket = await WebSocket.connect('wss://$host:$port/api/v1/control',
+              headers: {HttpHeaders.authorizationHeader: 'Bearer $token'}, customClient: _http)
+          .timeout(const Duration(seconds: 6));
+      return await SocketControlChannel.start(socket);
+    } on PcError {
+      rethrow;
+    } on Object {
+      // The upgrade was refused or never came. Ask the same address plainly: the PC says why (off, paused, signed out).
+      try {
+        await _send('GET', '/api/v1/control', timeout: const Duration(seconds: 5));
+      } on PcError catch (e) {
+        if (e.code != 'notSocket') rethrow;
+      } on Object {
+        // Could not reach it at all.
+      }
+      throw PcError(0, 'unreachable', 'Could not open the Control connection to the PC.');
+    }
   }
 
   @override

@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:quick_starts/pc/client.dart';
+import 'package:quick_starts/pc/control_channel.dart';
+import 'package:quick_starts/pc/layout.dart';
+import 'package:quick_starts/pc/shortcuts.dart';
 import 'package:quick_starts/state.dart';
 
 // Invented names.
@@ -28,8 +32,65 @@ class MemoryStorage implements PcStorage {
   Future<void> writePrefs(String v) async => prefs = v;
 }
 
+/// A Control connection that only writes down what it was asked.
+class FakeChannel implements ControlChannel {
+  final log = <String>[];
+  final _done = Completer<void>();
+  @override
+  void move(int dx, int dy) => log.add('move $dx,$dy');
+  @override
+  void button(String button, bool down) => log.add('$button ${down ? 'down' : 'up'}');
+  @override
+  void scroll(int x, int y) => log.add('scroll $x,$y');
+  @override
+  void key(String name, bool down) => log.add('key $name ${down ? 'down' : 'up'}');
+  @override
+  void text(String text) => log.add('text $text');
+  @override
+  void shortcut(List<String> keys) => log.add('shortcut ${keys.join('+')}');
+  @override
+  Future<void> get done => _done.future;
+  @override
+  void close() {
+    log.add('closed');
+    if (!_done.isCompleted) _done.complete();
+  }
+
+  /// The PC ended the connection.
+  void drop() {
+    if (!_done.isCompleted) _done.complete();
+  }
+}
+
 /// How the fake PC behaves; change it between calls.
 class FakePc {
+  /// The Control grid the PC sends; null is an older PC that has none.
+  /// The original screen plus Lock and Settings, which the tests tap.
+  ControlLayout? layout = const ControlLayout([
+    LayoutPanel('pad', 0, 0, 3, 5),
+    LayoutPanel('scroll', 3, 0, 1, 5),
+    LayoutPanel('windows', 0, 5, 4, 1),
+    LayoutPanel('left', 0, 6, 2, 1),
+    LayoutPanel('right', 2, 6, 2, 1),
+    LayoutPanel('keys', 0, 7, 2, 1),
+    LayoutPanel('keyboard', 2, 7, 2, 1),
+    LayoutPanel('lock', 0, 8, 1, 1),
+    LayoutPanel('settings', 1, 8, 1, 1),
+  ]);
+
+  /// The shortcuts the PC sends; null is an older PC that has none to send.
+  List<Shortcut>? shortcuts = const [
+    Shortcut('Ctrl', ['Ctrl']),
+    Shortcut('Esc', ['Esc']),
+    Shortcut('Tab', ['Tab']),
+    Shortcut('Paste', ['Ctrl', 'V']),
+    Shortcut('Task view', ['Win', 'Tab']),
+  ];
+
+  /// Set to refuse Control the way the PC does, and the channels opened so far.
+  PcError? controlError;
+  final channels = <FakeChannel>[];
+
   String sessionState = 'active';
   bool reachable = true;
   bool removed = false;
@@ -72,6 +133,26 @@ class FakeApi implements PcApi {
         for (var i = 0; i < sampleApps.length; i++)
           PcApp(id: 'a$i', name: sampleApps[i], kind: sampleKinds[sampleApps[i]] ?? 'desktop', category: sampleCategories[sampleApps[i]] ?? 'other', iconHash: '', pinned: pc.pinned.contains('a$i'), running: pc.running.contains('a$i'), hasPanel: pc.withPanel.contains('a$i'))
       ];
+
+  @override
+  Future<List<Shortcut>> shortcuts() async {
+    if (pc.shortcuts == null) throw PcError(404, 'notFound', 'Not found.');
+    return pc.shortcuts!;
+  }
+
+  @override
+  Future<ControlLayout> layout() async {
+    if (pc.layout == null) throw PcError(404, 'notFound', 'Not found.');
+    return pc.layout!;
+  }
+
+  @override
+  Future<ControlChannel> openControl() async {
+    if (pc.controlError != null) throw pc.controlError!;
+    final channel = FakeChannel();
+    pc.channels.add(channel);
+    return channel;
+  }
 
   @override
   Future<String> start(String id) async {

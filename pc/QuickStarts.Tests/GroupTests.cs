@@ -106,15 +106,16 @@ public sealed class GroupTests
         Assert.Equal(expected, AppMatcher.Matches(name, target, "", "", exe));
 
     [Fact]
-    public void Tray_apps_quit_unless_the_user_says_otherwise()
+    public void Every_program_quits_completely_unless_the_user_says_otherwise()
     {
         const string discord = @"C:\d\Discord\Discord.exe", editor = @"C:\e\editor.exe";
         var user = Customizations.Empty;
         Assert.True(QuitRules.Applies(user, "d", "com.squirrel.Discord.Discord", discord));
+        Assert.True(QuitRules.Applies(user, "e", "Editor", editor), "an ordinary program quits by default now");
+        Assert.False(QuitRules.Applies(user, "s", "Store.App!x", ""), "a Store app has no program to quit");
+        user = user with { Quit = new() { ["d"] = false, ["e"] = false, ["s"] = true } };
+        Assert.False(QuitRules.Applies(user, "d", "com.squirrel.Discord.Discord", discord), "the user's choice wins");
         Assert.False(QuitRules.Applies(user, "e", "Editor", editor));
-        user = user with { Quit = new() { ["d"] = false, ["e"] = true, ["s"] = true } };
-        Assert.False(QuitRules.Applies(user, "d", "com.squirrel.Discord.Discord", discord));
-        Assert.True(QuitRules.Applies(user, "e", "Editor", editor));
         Assert.False(QuitRules.Applies(user, "s", "Store.App!x", ""));
         Assert.False(QuitRules.CanQuit(@"C:\Windows\explorer.exe"));
     }

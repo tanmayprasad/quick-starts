@@ -4,6 +4,7 @@ import '../floating/floating.dart';
 import '../state.dart';
 import 'apps_page.dart';
 import 'common.dart';
+import 'control_page.dart';
 import 'options.dart';
 import 'pc_drawer.dart';
 
@@ -21,15 +22,14 @@ class _HomeShellState extends State<HomeShell> {
 
   AppState get state => widget.state;
 
-  // Control and Dock are planned (docs/backlog.md, Sprints 10 and 11): shown dimmed, with a card saying so.
+  // Dock is planned (docs/backlog.md, Sprint 11): shown dimmed, with a card saying so.
   static const _destinations = [
     FloatingDestination(icon: Icons.grid_view_rounded, label: 'Apps'),
-    FloatingDestination(icon: Icons.mouse_rounded, label: 'Control', enabled: false),
+    FloatingDestination(icon: Icons.mouse_rounded, label: 'Control'),
     FloatingDestination(icon: Icons.desktop_windows_rounded, label: 'Dock', enabled: false),
   ];
 
   static const _soon = {
-    1: ('Control', 'Use the phone as a touchpad and keyboard for this PC. Planned for a later update. Everything else works as it does now.'),
     2: ('Dock', 'Turn the phone into a dock with several screens: clock, media, volume, PC stats and your apps. Planned for a later update.'),
   };
 
@@ -78,21 +78,26 @@ class _HomeShellState extends State<HomeShell> {
       onSelected: (i) => setState(() => _tab = i),
       onDisabled: _comingSoon,
       drawer: PcDrawer(state, options),
-      companion: FloatingCompanion(
-        icon: Icons.search_rounded,
-        label: 'Search apps and options',
-        selected: _searching,
-        onPressed: () => setState(() => _searching = !_searching),
-      ),
+      // Search is for the apps, so it only shows with them.
+      companion: _tab != 0
+          ? null
+          : FloatingCompanion(
+              icon: Icons.search_rounded,
+              label: 'Search apps and options',
+              selected: _searching,
+              onPressed: () => setState(() => _searching = !_searching),
+            ),
       body: SafeArea(
         bottom: false,
-        child: AppsPage(
-          state,
-          onWake: _wake,
-          options: options,
-          searching: _searching,
-          onCloseSearch: () => setState(() => _searching = false),
-        ),
+        child: _tab == 1
+            ? ControlPage(state, onWake: _wake)
+            : AppsPage(
+                state,
+                onWake: _wake,
+                options: options,
+                searching: _searching,
+                onCloseSearch: () => setState(() => _searching = false),
+              ),
       ),
     );
   }

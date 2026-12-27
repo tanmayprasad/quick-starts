@@ -93,8 +93,14 @@ public sealed class Catalogue(string dataDir, PluginHost plugins)
 
     public AppGroup? Group(string id) => AppGroup.Load(dataDir).Find(g => g.Id == id);
 
+    /// <summary>The key bar for the phone's Control screen: what the user chose to show in the manager, possibly nothing.</summary>
+    public List<ShortcutDef> Shortcuts() => ShortcutStore.Visible(ShortcutStore.Load(dataDir));
+
+    /// <summary>How the phone's Control screen is laid out: the user's grid, or the original screen.</summary>
+    public ControlLayout Layout() => ControlLayoutStore.Load(dataDir);
+
     /// <summary>Changes whenever something the phone shows changes on the PC. Only file times are read.</summary>
-    public string Revision() => string.Join('.', new[] { Customizations.FileName, AppGroup.FileName, ScanResult.FileName, "pins.txt" }
+    public string Revision() => string.Join('.', new[] { Customizations.FileName, AppGroup.FileName, ScanResult.FileName, "pins.txt", ShortcutStore.FileName, ControlLayoutStore.FileName }
         .Select(f => File.GetLastWriteTimeUtc(Path.Combine(dataDir, f)).Ticks.ToString("x")));
 
     public bool Pin(string id, bool pinned)

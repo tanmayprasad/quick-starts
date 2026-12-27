@@ -2,7 +2,7 @@
 
 The single source of truth for phone ↔ PC. Change it in the same commit as the code.
 
-**Built:** `pair`, `status`, `apps`, `running`, `apps/{id}/icon`, `start`, `close`, `pin`, `panel`, `groups`, `power`. The rest is planned.
+**Built:** `pair`, `status`, `apps`, `running`, `apps/{id}/icon`, `start`, `close`, `pin`, `panel`, `groups`, `power`, `control`. The rest is planned.
 
 ## Transport
 
@@ -33,6 +33,8 @@ Hidden apps are not listed and cannot be started or closed. While remote control
 | `POST /api/v1/apps/{id}/start` | | `{ result: "started"｜"focused"｜"notFocused" }` |
 | `POST /api/v1/apps/{id}/close` | `{ force }` | `{ result: "closed"｜"stillOpen"｜"elevated"｜"notRunning"｜"gameRunning" }`; apps set to quit completely also end their tray program |
 | `PUT /api/v1/apps/{id}/pin` | `{ pinned }` | |
+| `GET /api/v1/shortcuts` | | `[{ label, keys[], steps? }]`: the one bar of the Control screen, which the user sets in the manager ("Key bar"): only the items switched on, in the user's order, possibly none. One key (`["Esc"]`) is a key, one modifier (`["Ctrl"]`) stays down for the next key, two to four keys are pressed together. An item can also have `steps`: up to ten, each `{ keys: [...] }` (pressed together, as above) `{ text: "..." }` (typed, 1 to 100 characters) or `{ wait: ms }` (50 to 5000: the phone waits, nothing is sent); the phone runs them in order with a 60 ms pause, using the ordinary `k`, `c` and `x` frames, so every frame is checked on the PC as usual. `keys` then repeats the first keys step, for an older phone. Not behind the Control switch. Key names are as in "Control" below. The phone reloads it when `X-Revision` changes. An older PC answers 404 and the phone uses its built-in list |
+| `GET /api/v1/layout` | | `{ columns: 4, panels: [{ id, x, y, w, h }] }`: how the user arranged the Control screen in the manager ("Control", Layout). A grid of 4 columns and 9 rows (cells, from 0); panels never overlap. Panel ids: `pad` (the touchpad, always present, at least 2 by 2), `scroll`, `windows`, `left`, `right`, `keys`, `keyboard`, `lock`, `settings`. A panel that is missing is not drawn. While the phone keyboard is open the phone moves the rows with `keys` and `keyboard` to the bottom. Not behind the Control switch. The phone reloads it when `X-Revision` changes. An older PC answers 404 and the phone draws the original screen (pad 3 wide with `scroll` beside it, `windows`, `left` and `right`, `keys` and `keyboard`) |
 | `GET /api/v1/groups` | | `[{ id, name, appIds[] }]` |
 | `POST /api/v1/groups/{id}/start`, `/close` | | `[{ appId, name, result, message? }]`; answers when every app has been handled. `409 busy` while the group is already running |
 | `POST /api/v1/power` | `{ action: "lock"｜"restart"｜"shutdown" }`; restart and shut down never force apps closed | |
@@ -49,11 +51,33 @@ App calls while nobody is signed in return `409 notSignedIn`.
 
 Waking the PC is not an endpoint: the phone broadcasts a magic packet to the MAC from pairing. It cannot wake a PC in Modern Standby (see `spikes.md`).
 
+## Control (the phone as touchpad and keyboard)
+
+`GET /api/v1/control` upgrades to a WebSocket on the same HTTPS listener, with the same certificate, the same bearer token and the same checks (local network only, throttle, `423 paused`). It is **off until the user turns on "Allow the mouse and keyboard" on the PC** (tray menu or the manager's Settings; the setting is the file `control.flag` in the data folder).
+
+Refusals, which a phone that was refused an upgrade learns by asking the same address with a plain GET: `403 controlOff`, `409 notSignedIn`, `409 busy` (two phones are already connected), `501 noControl`; a plain GET of an allowed PC answers `400 notSocket`.
+
+One JSON object per text frame, at most 1 KB. The phone says `hello` first; anything before that closes the connection.
+
+| Frame | Meaning | Limits the PC enforces |
+|---|---|---|
+| `{"t":"hello","v":1}` | First frame. The PC answers `{"t":"ready","v":1}`. | version 1 only |
+| `{"t":"m","x":3,"y":-2}` | Move the pointer by this much | each of x and y clamped to ±300 |
+| `{"t":"b","b":"l"｜"r"｜"m","d":true｜false}` | Button down or up | left, right, middle |
+| `{"t":"s","x":0,"y":120}` | Scroll: positive y scrolls the content down, positive x to the right; 120 is one notch | clamped to ±1200 |
+| `{"t":"k","k":"Enter","d":true}` | Key down or up | names from a fixed list, never codes |
+| `{"t":"x","s":"hello"}` | Type this text (any language; a line end is Enter, a tab is Tab) | 1 to 100 characters, no other control characters |
+| `{"t":"c","k":["Ctrl","V"]}` | A shortcut: press in order, release in reverse | 2 to 4 keys, all on the list, else refused whole |
+| `{"t":"ping"}` | Keep-alive, sent every 15 seconds | closed after 45 seconds of silence |
+
+Key names: `A`–`Z`, `0`–`9`, `F1`–`F12`, `Esc`, `Tab`, `Enter`, `Backspace`, `Space`, `Delete`, `Insert`, `Left`, `Up`, `Right`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Ctrl`, `Alt`, `Shift`, `Win`, `Print`, `Menu`.
+
+Safety: 300 frames a second at most (the rest are dropped); ten unreadable frames close the connection; every button and key still down when the connection ends, or when the setting is turned off, is released. A change to the setting is noticed within two seconds. Windows does not deliver this kind of input to windows running as administrator, to the lock screen, to the sign-in screen or to the UAC prompt, and Ctrl+Alt+Delete cannot be sent.
+
 ## Planned (not built)
 
-Shown here so the design stays in one place. None of these exist yet; the phone shows Control and Dock dimmed until they do.
+Shown here so the design stays in one place. None of these exist yet; the phone shows Dock dimmed until it does.
 
 | Feature | Idea | Backlog |
 |---|---|---|
-| Touchpad and keyboard | A low-latency stream of small input messages (move, click, scroll, key) from the phone, applied with `SendInput` in the signed-in user's session. A switch on the PC turns it off. It cannot reach the lock screen or elevated windows. | Sprint 10 |
 | Dock | The phone asks for a screen (`dock.screen.get`) and sends taps back (`dock.action`); built-in screens plus screens that extensions describe. See `extensions.md`. | Sprints 11 and 12 |

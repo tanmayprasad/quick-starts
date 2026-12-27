@@ -64,9 +64,23 @@ void main() {
         await check('Sort and filter');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape); // closes the sheet; its top may be under large text
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Control, coming soon'));
+        await tester.tap(find.byTooltip('Dock, coming soon'));
         await tester.pumpAndSettle();
         await check('Coming soon');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+
+        // Control, its settings, and the shortcut editor.
+        await tester.tap(find.byTooltip('Control'));
+        await tester.pumpAndSettle();
+        await check('Control');
+        await tester.ensureVisible(find.byTooltip('Settings'));   // at large text the grid scrolls
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        await check('Settings');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
         semantics.dispose();
       });
     }

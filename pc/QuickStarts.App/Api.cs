@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebSockets;
 using Microsoft.Extensions.DependencyInjection;
 using QuickStarts.Core;
 
@@ -23,6 +24,50 @@ public sealed record ApiServices(ServerIdentity Identity, DeviceStore Devices, P
             _paused = value != null && File.Exists(value);
         }
     }
+
+    /// <summary>What moves the mouse and presses keys; null where it cannot (control is then refused).</summary>
+    public IInputSink? Input { get; init; }
+
+    private string? _controlPath;
+    private bool _control;
+    private int _controlling;
+
+    /// <summary>When set, the permission to control is kept in this file (present means allowed). Off by default.</summary>
+    public string? ControlPath
+    {
+        get => _controlPath;
+        init => _controlPath = value;
+    }
+
+    /// <summary>Whether a phone may move the mouse and type. Off until the user turns it on at the PC.</summary>
+    public bool ControlAllowed
+    {
+        get => _controlPath != null ? File.Exists(_controlPath) : _control;
+        set
+        {
+            _control = value;
+            if (_controlPath == null) return;
+            try
+            {
+                if (value) File.WriteAllText(_controlPath, "allowed");
+                else File.Delete(_controlPath);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>How long a quiet phone is kept, and how often the switch is checked while connected. Null: the usual values.</summary>
+    public TimeSpan? ControlSilence { get; init; }
+    public TimeSpan? ControlWatch { get; init; }
+
+    /// <summary>Phones controlling right now.</summary>
+    public int Controlling => Volatile.Read(ref _controlling);
+
+    /// <summary>Called when a phone starts or stops controlling, so the tray can say so.</summary>
+    public Action? ControlChanged { get; set; }
+
+    internal void ControlStarted() { Interlocked.Increment(ref _controlling); ControlChanged?.Invoke(); }
+    internal void ControlEnded() { Interlocked.Decrement(ref _controlling); ControlChanged?.Invoke(); }
 
     /// <summary>Set from the tray menu: paired phones are refused until resumed.</summary>
     public bool Paused
@@ -88,6 +133,9 @@ public static class Api
             quiet.Change(TimeSpan.FromSeconds(10), Timeout.InfiniteTimeSpan);
         });
 
+        // Behind the checks above, so a phone that is not paired never reaches the socket.
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
+
         app.MapPost("/api/v1/pair", (PairRequest request, HttpContext context) =>
         {
             if (!s.Pairing.TryUse(request.Secret))
@@ -125,6 +173,34 @@ public static class Api
             if (request.Action is not ("lock" or "restart" or "shutdown")) return Problem(400, "unknownAction", "This PC cannot do that.");
             var reply = await s.Agent.SendAsync(new IpcRequest("power", request.Action), ct);
             return reply == null ? NotSignedIn() : reply.Ok ? Results.Ok() : Problem(500, "powerFailed", "Windows did not accept it.");
+        });
+
+        app.MapGet("/api/v1/control", async (HttpContext context, CancellationToken ct) =>
+        {
+            // The reasons come first, so a phone whose upgrade was refused can ask this address plainly and be told why.
+            if (s.Input is not { } input) return Problem(501, "noControl", "This PC cannot be controlled from the phone.");
+            if (!s.ControlAllowed) return Problem(403, "controlOff", "Turn on Allow the mouse and keyboard on the PC.");
+            if (await s.Agent.SendAsync(new IpcRequest("ping"), ct) == null) return NotSignedIn();
+            if (s.Controlling >= 2) return Problem(409, "busy", "Two phones are already controlling this PC.");
+            if (!context.WebSockets.IsWebSocketRequest) return Problem(400, "notSocket", "This address is for the phone's Control screen.");
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            s.ControlStarted();
+            try { await ControlSocket.RunAsync(socket, input, () => s.ControlAllowed, context.RequestAborted, s.ControlSilence, s.ControlWatch); }
+            finally { s.ControlEnded(); }
+            return Results.Empty;
+        });
+
+        // Only labels and key names, so it is not behind the Control switch. The user edits them in the manager.
+        app.MapGet("/api/v1/layout", async (CancellationToken ct) =>
+        {
+            var reply = await s.Agent.SendAsync(new IpcRequest("layout"), ct);
+            return reply?.Layout is { } layout ? Results.Json(layout, Json.Default.ControlLayout) : NotSignedIn();
+        });
+
+        app.MapGet("/api/v1/shortcuts", async (CancellationToken ct) =>
+        {
+            var reply = await s.Agent.SendAsync(new IpcRequest("shortcuts"), ct);
+            return reply?.Shortcuts is { } list ? Results.Json(list, Json.Default.ListShortcutDef) : NotSignedIn();
         });
 
         app.MapGet("/api/v1/groups", async (CancellationToken ct) =>

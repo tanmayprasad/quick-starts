@@ -15,6 +15,7 @@ public partial class MainWindow
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunName = "QuickStarts";
+    private static string ControlPath => Path.Combine(DataDir.Default, "control.flag");
     private static string StylePath => Path.Combine(DataDir.Default, "manager-style.txt");
     private static string BackgroundExe => Path.Combine(AppContext.BaseDirectory, "QuickStarts.exe");
 
@@ -22,6 +23,8 @@ public partial class MainWindow
     {
         var floating = File.Exists(StylePath) && File.ReadAllText(StylePath).Trim() == "floating";
         (floating ? UseFloating : UseSidebar).IsChecked = true;
+
+        Control.IsChecked = File.Exists(ControlPath);
 
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         Startup.IsChecked = key?.GetValue(RunName) != null;
@@ -62,6 +65,25 @@ public partial class MainWindow
     {
         await AskAsync(new IpcRequest("pause", Flag: Remote.IsChecked != true));
         await RefreshStatusAsync();
+    }
+
+    /// <summary>The background program looks at this file, so no message is needed; it also ends a connection when the file goes.</summary>
+    private void OnControl(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (Control.IsChecked == true)
+            {
+                Directory.CreateDirectory(DataDir.Default);
+                File.WriteAllText(ControlPath, "allowed");
+            }
+            else File.Delete(ControlPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Control.IsChecked = File.Exists(ControlPath);
+            MessageDialog.Show(this, "Could not change this", "Quick Starts could not write its settings. Check that the data folder can be written to.");
+        }
     }
 
     private void OnGoPair(object sender, RoutedEventArgs e) => Go("Phones");

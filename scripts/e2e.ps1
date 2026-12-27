@@ -2,7 +2,8 @@
 # Runs the published program (scripts\publish-pc.ps1) with throwaway data and checks it with the phone's own client.
 # Close Quick Starts first: only one copy of the program runs at a time.
 # -Dist tests another published folder. A packed Steam plugin, if present, is tried against made-up accounts.
-param([switch]$Actions, [string]$Dist)
+# -Control also lets the test copy be controlled and moves your real pointer a few pixels (and puts it back).
+param([switch]$Actions, [string]$Dist, [switch]$Control)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $data = Join-Path ([IO.Path]::GetTempPath()) ("qs-e2e-" + [guid]::NewGuid().ToString('N'))
@@ -47,9 +48,22 @@ try {
     $file = Join-Path $data 'code.json'
     [IO.File]::WriteAllText($file, ($code | ConvertTo-Json -Compress))
 
+    $moved = $null
+    if ($Control) {
+        Set-Content -Path (Join-Path $data 'control.flag') -Value 'allowed'
+        Add-Type -AssemblyName System.Windows.Forms
+        $before = [Windows.Forms.Cursor]::Position
+    }
     Push-Location (Join-Path $root 'app')
-    $extra = if ($Actions) { '--actions' } else { @() }
+    $extra = @(); if ($Actions) { $extra += '--actions' }; if ($Control) { $extra += '--control' }
     try { dart run tool/e2e.dart $file $extra; $failed = $LASTEXITCODE } finally { Pop-Location }
+    if ($Control) {
+        $after = [Windows.Forms.Cursor]::Position
+        $delta = $after.X - $before.X
+        [Windows.Forms.Cursor]::Position = $before   # put it back
+        Write-Host "POINTER moved by $delta px sideways, then put back"
+        if ($delta -le 0) { Write-Host 'POINTER did not move to the right: FAILED'; $failed = 1 }
+    }
     # Memory and idle CPU after being used.
     Start-Sleep -Seconds 15
     & (Join-Path $PSScriptRoot 'measure.ps1') -IdleSeconds 30

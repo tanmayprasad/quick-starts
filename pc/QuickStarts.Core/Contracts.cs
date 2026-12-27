@@ -35,7 +35,8 @@ public sealed record IpcReply(
     string? Message = null,
     List<string>? Ids = null,
     List<GroupInfo>? Groups = null,
-    List<GroupResult>? Results = null);
+    List<GroupResult>? Results = null,
+    List<ShortcutDef>? Shortcuts = null, ControlLayout? Layout = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(List<AppInfo>))]
@@ -62,4 +63,6 @@ public sealed record IpcReply(
 [JsonSerializable(typeof(List<AppGroup>))]
 [JsonSerializable(typeof(List<GroupInfo>))]
 [JsonSerializable(typeof(List<GroupResult>))]
+[JsonSerializable(typeof(List<ShortcutDef>))]
+[JsonSerializable(typeof(ControlLayout))]
 public sealed partial class Json : JsonSerializerContext;

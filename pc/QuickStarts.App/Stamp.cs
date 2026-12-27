@@ -16,7 +16,7 @@ public static class Stamp
     public static string Compute(string dataDir)
     {
         // The first character is bumped when the scan records something new, so an old scan is made again.
-        var text = new StringBuilder("2");
+        var text = new StringBuilder("3");
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
         foreach (var special in new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu })
         {

@@ -40,7 +40,7 @@
                 </StackPanel>
                 <CheckBox x:Name="QuitBox" Content="_Quit completely when closed" Foreground="{DynamicResource Text}"/>
                 <TextBlock x:Name="QuitNote" Style="{StaticResource Note}" Margin="0,0,0,12"
-                           Text="For programs that stay in the tray after their window closes. Closing then ends calls and downloads."/>
+                           Text="On for every program, so closing it from the phone ends it and frees the memory. Switch it off for a program that should keep running in the tray, such as a chat or sync app."/>
                 <Label Content="_Program name while running" Target="{Binding ElementName=ProcessBox}" Foreground="{DynamicResource Text}" Padding="0"/>
                 <TextBox x:Name="ProcessBox" Margin="0,4,0,4"/>
                 <TextBlock Style="{StaticResource Note}"

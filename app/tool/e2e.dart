@@ -36,6 +36,28 @@ Future<void> main(List<String> args) async {
   } on PcError catch (e) {
     stdout.writeln('POWER   unknown action refused: ${e.status}');
   }
+  // Control is off until the user turns it on: the phone must be told so, and told it is not a fault.
+  if (!args.contains('--control')) {
+    try {
+      (await client.openControl()).close();
+      stdout.writeln('CONTROL off by default: NOT REFUSED');
+      exitCode = 1;
+    } on PcError catch (e) {
+      stdout.writeln('CONTROL off by default, refused: ${e.status} ${e.code}');
+      if (e.code != 'controlOff') exitCode = 1;
+    }
+  } else {
+    // Moves the real pointer a few pixels and clicks nothing; scripts/e2e.ps1 -Control puts the pointer back.
+    clock.reset();
+    final channel = await client.openControl();
+    stdout.writeln('CONTROL connected in ${clock.elapsedMilliseconds} ms');
+    channel.move(12, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    channel.close();
+    await channel.done;
+    stdout.writeln('CONTROL closed');
+  }
+
   final extended = apps.where((a) => a.hasPanel).toList();
   if (Platform.environment['QS_STEAM_DIR'] != null && extended.isNotEmpty) {
     clock.reset();

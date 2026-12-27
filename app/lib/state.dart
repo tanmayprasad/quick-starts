@@ -7,6 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'pc/client.dart';
+import 'pc/control.dart';
+import 'pc/control_channel.dart';
+import 'pc/layout.dart';
+import 'pc/shortcuts.dart';
 import 'screens/filters.dart' show AppSort, appTypes;
 import 'pc/network.dart' as network;
 
@@ -55,10 +59,19 @@ class AppState extends ChangeNotifier {
   List<PcApp> apps = const [];
   List<PcGroup> groups = const [];
 
+  /// The shortcut bar on the Control screen, as set on the PC. An older PC sends none, and gets the usual ones.
+  List<Shortcut> shortcuts = defaultShortcuts;
+
+  /// The Control screen's grid, as arranged on the PC.
+  ControlLayout layout = ControlLayout.original;
+
   /// The drawer's sort and type choice, and when each app was last started from this phone.
   AppSort sort = AppSort.az;
   String typeFilter = 'any';
   final Map<String, int> recent = {};
+
+  /// How the Control screen behaves: speed, protection against stray touches, haptics, shortcuts.
+  ControlPrefs control = const ControlPrefs();
 
   /// Groups being started or closed now.
   final Set<String> busyGroups = {};
@@ -87,6 +100,7 @@ class AppState extends ChangeNotifier {
       sort = j['sort'] == 'recent' ? AppSort.recent : AppSort.az;
       final type = j['type'];
       typeFilter = type is String && appTypes.containsKey(type) ? type : 'any';
+      control = ControlPrefs.fromJson(j['control']);
       recent
         ..clear()
         ..addAll({for (final e in (j['recent'] as Map<String, dynamic>? ?? {}).entries) e.key: (e.value as num).toInt()});
@@ -99,7 +113,7 @@ class AppState extends ChangeNotifier {
     // Only the newest 200, so the list cannot grow without end.
     final newest = (recent.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(200);
     try {
-      await _storage.writePrefs(jsonEncode({'sort': sort.name, 'type': typeFilter, 'recent': {for (final e in newest) e.key: e.value}}));
+      await _storage.writePrefs(jsonEncode({'sort': sort.name, 'type': typeFilter, 'control': control.toJson(), 'recent': {for (final e in newest) e.key: e.value}}));
     } on Object {
       // Not saved; the choice still applies until the app closes.
     }
@@ -110,6 +124,19 @@ class AppState extends ChangeNotifier {
     if (type != null && appTypes.containsKey(type)) typeFilter = type;
     notifyListeners();
     await _savePrefs();
+  }
+
+  Future<void> setControl(ControlPrefs prefs) async {
+    control = prefs;
+    notifyListeners();
+    await _savePrefs();
+  }
+
+  /// Opens the Control connection. Throws [PcError] with words for the person when it cannot.
+  Future<ControlChannel> openControl() async {
+    final api = _api;
+    if (api == null || link != PcLink.online) throw PcError(0, 'offline', 'The PC is not connected.');
+    return api.openControl();
   }
 
   Future<void> load() async {
@@ -176,17 +203,31 @@ class AppState extends ChangeNotifier {
         final session = await api.session();
         var list = const <PcApp>[];
         var made = const <PcGroup>[];
+        var keys = defaultShortcuts;
+        var grid = ControlLayout.original;
         String? revision;
         if (session != 'signedOut') {
           // The mark first: a change made while loading then shows as a new one.
           (_, revision) = await api.running();
           list = await api.apps();
           made = await api.groups();
+          try {
+            keys = await api.shortcuts();
+          } on PcError catch (e) {
+            if (e.status != 404) rethrow;   // an older PC that has no shortcuts to send
+          }
+          try {
+            grid = await api.layout();
+          } on PcError catch (e) {
+            if (e.status != 404) rethrow;   // an older PC: the original screen
+          }
         }
         _api?.close();
         _api = api;
         apps = list;
         groups = made;
+        shortcuts = keys;
+        layout = grid;
         _revision = revision;
         if (current.hosts.first != host) {
           pc = current.preferring(host);
@@ -326,6 +367,8 @@ class AppState extends ChangeNotifier {
     pc = null;
     apps = const [];
     groups = const [];
+    shortcuts = defaultShortcuts;
+    layout = ControlLayout.original;
     _revision = null;
     recent.clear();
     _icons.clear();

@@ -21,6 +21,8 @@ internal sealed class FakeAgent : IAgent
             "running" => new IpcReply(true, Ids: ["a1"], Data: "r1"),
             "power" => new IpcReply(true),
             "groups" => new IpcReply(true, Groups: [new GroupInfo("g1", "Work", ["a1"])]),
+            "shortcuts" => new IpcReply(true, Shortcuts: [new ShortcutDef("Paste", ["Ctrl", "V"]), new ShortcutDef("Notepad", ["Win", "R"], true, [new(["Win", "R"]), new(null, "notepad"), new(["Enter"])])]),
+            "layout" => new IpcReply(true, Layout: ControlLayoutStore.Default()),
             "group" => request.Arg == "g1" ? new IpcReply(true, Results: [new GroupResult("a1", "Atlas Browser", request.Flag ? "closed" : "started")])
                 : request.Arg == "busy" ? new IpcReply(false, Message: "busy") : new IpcReply(false),
             "pin" => new IpcReply(request.Arg == "a1"),
@@ -92,6 +94,32 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync(path)).StatusCode);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "made-up");
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_paired_phone_gets_the_control_layout_and_an_unpaired_one_does_not()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/v1/layout")).StatusCode);
+        await PairAsync();
+        var layout = await _client.GetFromJsonAsync<ControlLayout>("/api/v1/layout");
+        Assert.Equal(4, layout!.Columns);
+        Assert.Contains(layout.Panels, p => p.Id == "pad");
+        Assert.Contains("\"panels\":[{\"id\":\"pad\"", await _client.GetStringAsync("/api/v1/layout"));
+    }
+
+    [Fact]
+    public async Task A_paired_phone_gets_the_shortcuts_and_an_unpaired_one_does_not()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/v1/shortcuts")).StatusCode);
+        await PairAsync();
+        var list = await _client.GetFromJsonAsync<List<ShortcutDef>>("/api/v1/shortcuts");
+        Assert.Equal(2, list!.Count);
+        var paste = list[0];
+        Assert.Equal("Paste", paste.Label);
+        Assert.Equal(["Ctrl", "V"], paste.Keys);
+        Assert.Equal("notepad", list[1].Steps![1].Text);
+        Assert.Equal(["Win", "R"], list[1].Keys);
+        Assert.Contains("\"label\":\"Paste\"", await _client.GetStringAsync("/api/v1/shortcuts"));
     }
 
     [Fact]

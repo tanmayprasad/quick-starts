@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../pc/client.dart';
 import '../state.dart';
 import 'about_screen.dart';
+import 'settings_screen.dart';
 import 'common.dart';
 import 'filters.dart';
 
@@ -52,6 +53,16 @@ class PcOptions {
       'You cannot turn it on again from the phone.',
       danger: true);
 
+  /// The app's own settings, not the PC's: the touchpad, haptics and shortcuts.
+  PcOption get settings => PcOption(
+      label: 'Settings',
+      icon: Icons.settings_rounded,
+      hint: 'App option',
+      keywords: 'settings preferences touchpad pointer speed haptic vibration vibrate palm edge shortcuts scrolling tap',
+      run: () async {
+        await Navigator.of(screen).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(state)));
+      });
+
   PcOption get about => PcOption(
       label: 'About and help',
       icon: Icons.help_outline_rounded,
@@ -74,7 +85,7 @@ class PcOptions {
   List<PcOption> get power => _online ? [lock, restart, shutDown] : const [];
 
   /// Everything search can find, in the order the menu shows it.
-  List<PcOption> get all => [wake, reconnect, ...power, about, forget];
+  List<PcOption> get all => [wake, reconnect, ...power, settings, about, forget];
 
   PcOption _power(String action, String label, IconData icon, String keywords, String consequence, {bool danger = false}) => PcOption(
         label: label,

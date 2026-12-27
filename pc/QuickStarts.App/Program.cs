@@ -25,7 +25,10 @@ var catalogue = new Catalogue(DataDir.Default, plugins);
 var services = new ApiServices(identity, devices, pairing, new LocalAgent(catalogue, new Actions(catalogue), plugins))
 {
     PausePath = Path.Combine(DataDir.Default, "paused.flag"),
+    ControlPath = Path.Combine(DataDir.Default, "control.flag"),
+    Input = new WinInput(),
 };
+services.ControlChanged = Tray.Refresh;
 
 await using var web = Api.Build(services, port);
 await web.StartAsync();
@@ -46,6 +49,9 @@ Tray.Run(
     },
     isPaused: () => services.Paused,
     setPaused: value => services.Paused = value,
+    isControlAllowed: () => services.ControlAllowed,
+    setControlAllowed: value => services.ControlAllowed = value,
+    isControlling: () => services.Controlling > 0,
     exit: CloseManager);
 
 await exiting.CancelAsync();
