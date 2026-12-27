@@ -1,7 +1,9 @@
 /// How the Control screen is laid out. The user arranges it on the PC (the manager's Control page); the phone draws what it
-/// is sent. Plain Dart. The rules match the PC's (docs/protocol.md, "Layout"): a 4 by 9 grid, panels that never overlap.
+/// is sent. Plain Dart. The rules match the PC's (docs/protocol.md, "Layout"): a grid of the size the PC sends (6 columns by 16
+/// rows now; an older PC sends 4 by 9), panels that never overlap.
 library;
 
+/// The first grid, which an older PC (no `rows`, or 4 columns) still sends.
 const layoutColumns = 4;
 const layoutRows = 9;
 
@@ -15,8 +17,8 @@ class LayoutPanel {
 
   bool overlaps(LayoutPanel o) => x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h;
 
-  bool get isValid =>
-      panelIds.contains(id) && w >= (id == 'pad' ? 2 : 1) && h >= (id == 'pad' ? 2 : 1) && x >= 0 && y >= 0 && x + w <= layoutColumns && y + h <= layoutRows;
+  bool isValid({int columns = layoutColumns, int rows = layoutRows}) =>
+      panelIds.contains(id) && w >= (id == 'pad' ? 2 : 1) && h >= (id == 'pad' ? 2 : 1) && x >= 0 && y >= 0 && x + w <= columns && y + h <= rows;
 
   @override
   bool operator ==(Object other) => other is LayoutPanel && other.id == id && other.x == x && other.y == y && other.w == w && other.h == h;
@@ -26,8 +28,11 @@ class LayoutPanel {
 }
 
 class ControlLayout {
-  const ControlLayout(this.panels);
+  const ControlLayout(this.panels, {this.columns = layoutColumns, this.gridRows = layoutRows});
   final List<LayoutPanel> panels;
+
+  /// The size of the grid the panels sit on.
+  final int columns, gridRows;
 
   /// The Control screen as it was before the grid, and what an older PC (which sends no layout) gets.
   static const original = ControlLayout([
@@ -69,15 +74,19 @@ class ControlLayout {
     if (json is! Map<String, dynamic>) return original;
     final raw = json['panels'];
     if (raw is! List) return original;
+    final c = json['columns'];
+    final columns = c is int && c >= 1 && c <= 12 ? c : layoutColumns;
+    final r = json['rows'];
+    final gridRows = r is int && r >= 1 && r <= 40 ? r : (columns == layoutColumns ? layoutRows : 16);
     final panels = <LayoutPanel>[];
     for (final item in raw) {
       if (item is! Map<String, dynamic>) continue;
       final id = item['id'], x = item['x'], y = item['y'], w = item['w'], h = item['h'];
       if (id is! String || x is! int || y is! int || w is! int || h is! int) continue;
       final p = LayoutPanel(id, x, y, w, h);
-      if (!p.isValid || panels.any((q) => q.id == id || q.overlaps(p))) continue;
+      if (!p.isValid(columns: columns, rows: gridRows) || panels.any((q) => q.id == id || q.overlaps(p))) continue;
       panels.add(p);
     }
-    return panels.any((p) => p.id == 'pad') ? ControlLayout(panels) : original;
+    return panels.any((p) => p.id == 'pad') ? ControlLayout(panels, columns: columns, gridRows: gridRows) : original;
   }
 }

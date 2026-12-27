@@ -68,6 +68,30 @@ void main() {
     }
   });
 
+  testWidgets('the finer grid from the new PC fits the screen, and a two-row button is still easy to hit', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final pc = FakePc()
+      ..layout = const ControlLayout([
+        LayoutPanel('pad', 0, 0, 5, 8),
+        LayoutPanel('scroll', 5, 0, 1, 8),
+        LayoutPanel('windows', 0, 8, 6, 2),
+        LayoutPanel('left', 0, 10, 3, 2),
+        LayoutPanel('right', 3, 10, 3, 2),
+        LayoutPanel('keys', 0, 12, 3, 2),
+        LayoutPanel('keyboard', 3, 12, 3, 2),
+      ], columns: 6, gridRows: 16);
+    final state = await pairedState(pc, MemoryStorage());
+    await tester.pumpWidget(QuickStartsApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Control'));
+    await tester.pumpAndSettle();
+    final right = tester.getRect(find.text('Right click'));
+    expect(right.right, lessThanOrEqualTo(390 - 24));
+    expect(tester.getSize(find.ancestor(of: find.text('Left click'), matching: find.byType(GestureDetector)).first).height, greaterThanOrEqualTo(48));
+  });
+
   testWidgets('a tap on the pad clicks, and the buttons press and release', (tester) async {
     final (pc, _, _) = await openControl(tester);
     final log = pc.channels.single.log;

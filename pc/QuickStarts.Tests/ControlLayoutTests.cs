@@ -10,7 +10,7 @@ public sealed class ControlLayoutTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("qs-layout").FullName;
     public void Dispose() => Directory.Delete(_dir, true);
 
-    private static ControlLayout Of(params (string Id, int X, int Y, int W, int H)[] panels) => new(4, [.. panels.Select(p => new LayoutPanel(p.Id, p.X, p.Y, p.W, p.H))]);
+    private static ControlLayout Of(params (string Id, int X, int Y, int W, int H)[] panels) => new(ControlLayoutStore.Columns, [.. panels.Select(p => new LayoutPanel(p.Id, p.X, p.Y, p.W, p.H))], ControlLayoutStore.Rows);
 
     private static void AssertValid(ControlLayout layout)
     {
@@ -46,36 +46,37 @@ public sealed class ControlLayoutTests : IDisposable
     [Fact]
     public void The_touchpad_can_never_be_missing_or_too_small()
     {
-        var layout = ControlLayoutStore.Normalize(Of(("keys", 0, 0, 2, 1)));
+        var layout = ControlLayoutStore.Normalize(Of(("keys", 0, 0, 3, 2)));
         AssertValid(layout);
         var shrunk = ControlLayoutStore.Normalize(Of(("pad", 0, 0, 1, 1)));
-        Assert.Equal(2, shrunk.Panels.Single(p => p.Id == "pad").W);
-        Assert.Equal(2, shrunk.Panels.Single(p => p.Id == "pad").H);
+        Assert.Equal(3, shrunk.Panels.Single(p => p.Id == "pad").W);
+        Assert.Equal(3, shrunk.Panels.Single(p => p.Id == "pad").H);
+        Assert.Equal(2, ControlLayoutStore.Normalize(Of(("pad", 0, 0, 5, 8), ("lock", 5, 0, 1, 1))).Panels.Single(p => p.Id == "lock").H);   // other panels are at least 2 tall
     }
 
     [Fact]
     public void Unknown_and_repeated_panels_are_dropped_and_sizes_are_clamped()
     {
-        var layout = ControlLayoutStore.Normalize(Of(("pad", 0, 0, 3, 3), ("evil", 0, 3, 1, 1), ("keys", 3, 3, 4, 20), ("keys", 0, 8, 1, 1)));
+        var layout = ControlLayoutStore.Normalize(Of(("pad", 0, 0, 3, 3), ("evil", 0, 3, 1, 2), ("keys", 3, 3, 9, 40), ("keys", 0, 12, 1, 2)));
         AssertValid(layout);
         Assert.DoesNotContain(layout.Panels, p => p.Id == "evil");
         Assert.Single(layout.Panels, p => p.Id == "keys");
-        Assert.True(layout.Panels.Single(p => p.Id == "keys").W <= 4);
+        Assert.True(layout.Panels.Single(p => p.Id == "keys").W <= ControlLayoutStore.Columns);
     }
 
     [Fact]
     public void Overlaps_are_pushed_down_and_the_touchpad_keeps_its_place()
     {
-        var layout = ControlLayoutStore.Normalize(Of(("pad", 0, 0, 4, 3), ("windows", 0, 1, 4, 1), ("keys", 0, 1, 2, 1)));
+        var layout = ControlLayoutStore.Normalize(Of(("pad", 0, 0, 6, 4), ("windows", 0, 1, 6, 2), ("keys", 0, 1, 3, 2)));
         AssertValid(layout);
         Assert.Equal(0, layout.Panels.Single(p => p.Id == "pad").Y);
-        Assert.True(layout.Panels.Single(p => p.Id == "windows").Y >= 3);
+        Assert.True(layout.Panels.Single(p => p.Id == "windows").Y >= 4);
     }
 
     [Fact]
     public void A_layout_with_no_room_for_everything_falls_back_to_the_default()
     {
-        var crowded = Of(("pad", 0, 0, 4, 9), ("windows", 0, 0, 4, 1));
+        var crowded = Of(("pad", 0, 0, 6, 16), ("windows", 0, 0, 6, 2));
         Assert.Equal(7, ControlLayoutStore.Normalize(crowded).Panels.Count);
     }
 
@@ -88,7 +89,7 @@ public sealed class ControlLayoutTests : IDisposable
         Assert.DoesNotContain(layout.Panels, p => ControlLayoutStore.Overlap(p, lockPanel!));
         Assert.Null(ControlLayoutStore.Place(layout, "pad"));   // already on the grid
         Assert.Null(ControlLayoutStore.Place(layout, "nope"));
-        var full = Of(("pad", 0, 0, 4, 9));
+        var full = Of(("pad", 0, 0, 6, 16));
         Assert.Null(ControlLayoutStore.Place(full, "keys"));
     }
 
@@ -98,11 +99,11 @@ public sealed class ControlLayoutTests : IDisposable
         var catalogue = new Catalogue(_dir, new PluginHost(new PluginStore(_dir)));
         var before = catalogue.Revision();
         Thread.Sleep(30);
-        ControlLayoutStore.Save(_dir, Of(("pad", 0, 0, 4, 6), ("keyboard", 0, 8, 4, 1)));
+        ControlLayoutStore.Save(_dir, Of(("pad", 0, 0, 6, 8), ("keyboard", 0, 12, 6, 2)));
         Assert.NotEqual(before, catalogue.Revision());
         var back = catalogue.Layout();
-        Assert.Equal(4, back.Panels.Single(p => p.Id == "pad").W);
-        Assert.Equal(1, back.Panels.Single(p => p.Id == "keyboard").H);
+        Assert.Equal(6, back.Panels.Single(p => p.Id == "pad").W);
+        Assert.Equal(2, back.Panels.Single(p => p.Id == "keyboard").H);
     }
 
     private sealed class LayoutComparer : IEqualityComparer<ControlLayout>
@@ -120,10 +121,10 @@ public sealed class ControlLayoutEditingTests
     public void A_panel_dropped_on_another_pushes_it_down()
     {
         var layout = ControlLayoutStore.Default();
-        var moved = ControlLayoutStore.Move(layout, "keys", 0, 6);   // where "left" is
+        var moved = ControlLayoutStore.Move(layout, "keys", 0, 10);   // where "left" is
         Assert.NotNull(moved);
-        Assert.Equal(6, P(moved!, "keys").Y);
-        Assert.True(P(moved, "left").Y > 6);
+        Assert.Equal(10, P(moved!, "keys").Y);
+        Assert.True(P(moved, "left").Y > 10);
         for (var i = 0; i < moved.Panels.Count; i++)
             for (var j = i + 1; j < moved.Panels.Count; j++)
                 Assert.False(ControlLayoutStore.Overlap(moved.Panels[i], moved.Panels[j]));
@@ -133,9 +134,9 @@ public sealed class ControlLayoutEditingTests
     public void A_move_is_kept_on_the_grid_and_refused_when_something_would_fall_off()
     {
         var layout = ControlLayoutStore.Default();
-        Assert.Equal(2, P(ControlLayoutStore.Move(layout, "keys", 99, 7)!, "keys").X);   // 2 wide: the last column to start in is 2
-        var crowded = new ControlLayout(4, [new("pad", 0, 1, 4, 8), new("keys", 0, 0, 4, 1)]);
-        Assert.Null(ControlLayoutStore.Move(crowded, "keys", 0, 4));   // the pad would fall off the bottom
+        Assert.Equal(3, P(ControlLayoutStore.Move(layout, "keys", 99, 12)!, "keys").X);   // 3 wide: the last column to start in is 3
+        var crowded = new ControlLayout(6, [new("pad", 0, 2, 6, 14), new("keys", 0, 0, 6, 2)], 16);
+        Assert.Null(ControlLayoutStore.Move(crowded, "keys", 0, 6));   // the pad would fall off the bottom
         Assert.Null(ControlLayoutStore.Move(layout, "nope", 0, 0));
     }
 
@@ -143,10 +144,45 @@ public sealed class ControlLayoutEditingTests
     public void Resizing_respects_the_minimum_and_the_grid()
     {
         var layout = ControlLayoutStore.Default();
-        Assert.Equal((2, 2), (P(ControlLayoutStore.Resize(layout, "pad", 0, 0)!, "pad").W, P(ControlLayoutStore.Resize(layout, "pad", 0, 0)!, "pad").H));
-        Assert.Equal(4, P(ControlLayoutStore.Resize(layout, "windows", 9, 1)!, "windows").W);
-        Assert.Equal(2, P(ControlLayoutStore.Resize(layout, "keys", 2, 2)!, "keys").H);
-        Assert.Null(ControlLayoutStore.Resize(layout, "keys", 4, 2));   // it would push the keyboard panel off the bottom
+        Assert.Equal((3, 3), (P(ControlLayoutStore.Resize(layout, "pad", 0, 0)!, "pad").W, P(ControlLayoutStore.Resize(layout, "pad", 0, 0)!, "pad").H));
+        Assert.Equal(6, P(ControlLayoutStore.Resize(layout, "windows", 9, 2)!, "windows").W);
+        Assert.Equal(2, P(ControlLayoutStore.Resize(layout, "keys", 2, 1)!, "keys").H);   // not below 2 tall
+        Assert.Null(ControlLayoutStore.Resize(layout, "keys", 6, 4));   // it would push the keyboard panel off the bottom   // it would push the keyboard panel off the bottom
+    }
+
+    [Fact]
+    public void A_layout_from_the_first_grid_is_scaled_to_the_finer_one()
+    {
+        // The first grid's own default becomes the new default.
+        var first = new ControlLayout(4,
+        [
+            new("pad", 0, 0, 3, 5), new("scroll", 3, 0, 1, 5), new("windows", 0, 5, 4, 1),
+            new("left", 0, 6, 2, 1), new("right", 2, 6, 2, 1), new("keys", 0, 7, 2, 1), new("keyboard", 2, 7, 2, 1),
+        ]);
+        Assert.True(ControlLayoutStore.Same(ControlLayoutStore.Default(), ControlLayoutStore.Normalize(first)));
+
+        // A rearranged one keeps its shape: the touchpad full width, a key bar below it.
+        var custom = new ControlLayout(4, [new("pad", 0, 0, 4, 6), new("keys", 0, 6, 4, 1)]);
+        var scaled = ControlLayoutStore.Normalize(custom);
+        Assert.Equal(6, scaled.Panels.Single(p => p.Id == "pad").W);
+        Assert.Equal(ControlLayoutStore.Columns, scaled.Columns);
+        Assert.Equal(ControlLayoutStore.Rows, scaled.Rows);
+        Assert.True(scaled.Panels.Single(p => p.Id == "keys").H >= 2);
+    }
+
+    [Fact]
+    public void An_old_file_on_disk_without_rows_is_read_as_the_first_grid()
+    {
+        var dir = Directory.CreateTempSubdirectory("qs-old-layout").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, ControlLayoutStore.FileName),
+                "{\"columns\":4,\"panels\":[{\"id\":\"pad\",\"x\":0,\"y\":0,\"w\":4,\"h\":6},{\"id\":\"keys\",\"x\":0,\"y\":6,\"w\":4,\"h\":1}]}");
+            var layout = ControlLayoutStore.Load(dir);
+            Assert.Equal(6, layout.Panels.Single(p => p.Id == "pad").W);
+            Assert.Equal(ControlLayoutStore.Rows, layout.Rows);
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Fact]

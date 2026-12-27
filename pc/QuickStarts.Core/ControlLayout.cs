@@ -7,40 +7,76 @@ public sealed record LayoutPanel(string Id, int X, int Y, int W, int H);
 /// How the phone's Control screen is laid out: a grid of <see cref="ControlLayoutStore.Columns"/> columns and
 /// <see cref="ControlLayoutStore.Rows"/> rows, with panels that never overlap. The user arranges it in the manager.
 /// </summary>
-public sealed record ControlLayout(int Columns, List<LayoutPanel> Panels);
+/// <remarks>
+/// <c>Rows</c> was added with the finer grid. A layout without it (an older file, or an older manager) is the first 4 by 9 grid and is
+/// scaled up when it is read.
+/// </remarks>
+public sealed record ControlLayout(int Columns, List<LayoutPanel> Panels, int Rows = 0);
 
 /// <summary>The rules for the layout, and where it is kept. Whatever is read is made valid, so the phone can always draw it.</summary>
 public static class ControlLayoutStore
 {
     public const string FileName = "control-layout.json";
-    public const int Columns = 4, Rows = 9;
+    public const int Columns = 6, Rows = 16;
+
+    /// <summary>The first grid, 4 columns by 9 rows. Files and phones from before the finer grid use it.</summary>
+    public const int LegacyColumns = 4, LegacyRows = 9;
 
     /// <summary>Every panel the phone knows how to draw, with the size it gets when added.</summary>
     public static readonly IReadOnlyDictionary<string, (string Label, int W, int H)> Panels = new Dictionary<string, (string, int, int)>
     {
-        ["pad"] = ("Touchpad", 3, 5),
-        ["scroll"] = ("Scroll bar", 1, 5),
-        ["windows"] = ("Windows bar", 4, 1),
-        ["left"] = ("Left click", 2, 1),
-        ["right"] = ("Right click", 2, 1),
-        ["keys"] = ("Key bar", 2, 1),
-        ["keyboard"] = ("Keyboard", 2, 1),
-        ["lock"] = ("Lock", 1, 1),
-        ["settings"] = ("Settings", 1, 1),
+        ["pad"] = ("Touchpad", 5, 8),
+        ["scroll"] = ("Scroll bar", 1, 8),
+        ["windows"] = ("Windows bar", 6, 2),
+        ["left"] = ("Left click", 3, 2),
+        ["right"] = ("Right click", 3, 2),
+        ["keys"] = ("Key bar", 3, 2),
+        ["keyboard"] = ("Keyboard", 3, 2),
+        ["lock"] = ("Lock", 2, 2),
+        ["settings"] = ("Settings", 2, 2),
     };
 
     /// <summary>The Control screen as it was before the grid: touchpad with its scroll bar, Windows bar, two clicks, key bar and keyboard.</summary>
     public static ControlLayout Default() => new(Columns,
     [
+        new("pad", 0, 0, 5, 8), new("scroll", 5, 0, 1, 8), new("windows", 0, 8, 6, 2),
+        new("left", 0, 10, 3, 2), new("right", 3, 10, 3, 2), new("keys", 0, 12, 3, 2), new("keyboard", 3, 12, 3, 2),
+    ], Rows);
+
+    /// <summary>The same screen on the first, coarser grid.</summary>
+    private static ControlLayout LegacyDefault() => new(LegacyColumns,
+    [
         new("pad", 0, 0, 3, 5), new("scroll", 3, 0, 1, 5), new("windows", 0, 5, 4, 1),
         new("left", 0, 6, 2, 1), new("right", 2, 6, 2, 1), new("keys", 0, 7, 2, 1), new("keyboard", 2, 7, 2, 1),
-    ]);
+    ], LegacyRows);
 
-    public static (int MinW, int MinH) MinSize(string id) => id == "pad" ? (2, 2) : (1, 1);
+    /// <summary>The touchpad is at least 3 by 3 squares; any other panel at least a square wide and two tall, so it stays easy to hit.</summary>
+    public static (int MinW, int MinH) MinSize(string id) => id == "pad" ? (3, 3) : (1, 2);
+
+    /// <summary>A layout from the first 4 by 9 grid drawn on the current one: each edge moves to the nearest line.</summary>
+    public static ControlLayout FromLegacy(ControlLayout old)
+    {
+        if (Same(old, LegacyDefault())) return Default();
+        int Col(int v) => (int)Math.Round(v * (double)Columns / LegacyColumns, MidpointRounding.AwayFromZero);
+        int Row(int v) => (int)Math.Round(v * (double)Rows / LegacyRows, MidpointRounding.AwayFromZero);
+        var panels = old.Panels.Select(p =>
+        {
+            var x = Col(p.X); var y = Row(p.Y);
+            return new LayoutPanel(p.Id, x, y, Math.Max(1, Col(p.X + p.W) - x), Math.Max(1, Row(p.Y + p.H) - y));
+        }).ToList();
+        return new ControlLayout(Columns, panels, Rows);
+    }
+
+    /// <summary>True when both hold the same panels in the same places (order does not matter).</summary>
+    public static bool Same(ControlLayout a, ControlLayout b) =>
+        a.Columns == b.Columns && a.Panels.Count == b.Panels.Count
+        && a.Panels.OrderBy(p => p.Id, StringComparer.Ordinal).SequenceEqual(b.Panels.OrderBy(p => p.Id, StringComparer.Ordinal));
 
     /// <summary>A valid layout from anything: unknown and repeated panels dropped, sizes clamped, the touchpad always there, overlaps pushed down.</summary>
     public static ControlLayout Normalize(ControlLayout? layout)
     {
+        // A layout drawn on the first grid (no Rows, or 4 columns) is scaled to the current one before anything else.
+        if (layout != null && (layout.Rows == 0 || layout.Columns == LegacyColumns)) layout = FromLegacy(layout);
         var panels = new List<LayoutPanel>();
         foreach (var p in layout?.Panels ?? [])
         {
@@ -61,7 +97,7 @@ public static class ControlLayoutStore
             if (q.Y + q.H > Rows) return Default();   // no room: start again rather than lose a panel
             placed.Add(q);
         }
-        return new ControlLayout(Columns, [.. panels.Select(p => placed.First(q => q.Id == p.Id))]);
+        return new ControlLayout(Columns, Rows: Rows, Panels: [.. panels.Select(p => placed.First(q => q.Id == p.Id))]);
     }
 
     // ---- editing: each returns the new layout, or null when the change cannot be made ----
@@ -85,11 +121,11 @@ public static class ControlLayoutStore
 
     /// <summary>Takes a panel off the grid. The touchpad cannot be removed.</summary>
     public static ControlLayout? Remove(ControlLayout layout, string id) =>
-        id == "pad" || layout.Panels.All(p => p.Id != id) ? null : new ControlLayout(Columns, [.. layout.Panels.Where(p => p.Id != id)]);
+        id == "pad" || layout.Panels.All(p => p.Id != id) ? null : new ControlLayout(Columns, Rows: Rows, Panels: [.. layout.Panels.Where(p => p.Id != id)]);
 
     /// <summary>Puts a panel back in the first free spot.</summary>
     public static ControlLayout? Add(ControlLayout layout, string id) =>
-        Place(layout, id) is { } placed ? new ControlLayout(Columns, [.. layout.Panels, placed]) : null;
+        Place(layout, id) is { } placed ? new ControlLayout(Columns, Rows: Rows, Panels: [.. layout.Panels, placed]) : null;
 
     private static ControlLayout? Arrange(ControlLayout layout, LayoutPanel changed)
     {
@@ -101,7 +137,7 @@ public static class ControlLayoutStore
             if (q.Y + q.H > Rows) return null;
             placed.Add(q);
         }
-        return new ControlLayout(Columns, [.. layout.Panels.Select(p => placed.First(q => q.Id == p.Id))]);
+        return new ControlLayout(Columns, Rows: Rows, Panels: [.. layout.Panels.Select(p => placed.First(q => q.Id == p.Id))]);
     }
 
     public static bool Overlap(LayoutPanel a, LayoutPanel b) =>

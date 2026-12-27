@@ -376,7 +376,8 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     const gap = 8.0;
-    final fixedRow = 52.0 + ((scale - 1).clamp(0.0, 1.0)) * 16;
+    // A row of the first grid is 52 tall; on the finer grid a row is half of that, since panels are at least 2 rows tall.
+    final fixedRow = (layout.gridRows > layoutRows ? 26.0 : 52.0) + ((scale - 1).clamp(0.0, 1.0)) * (layout.gridRows > layoutRows ? 8 : 16);
     final hasKeyboardPanel = layout.has('keyboard');
 
     return LayoutBuilder(
@@ -402,7 +403,7 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
         final total = y - gap;
         const sideMargin = 24.0;   // the pad sits clear of the screen's edges, where a gripping hand lies
         final width = constraints.maxWidth - 2 * sideMargin;
-        final colW = (width - (layoutColumns - 1) * gap) / layoutColumns;
+        final colW = (width - (layout.columns - 1) * gap) / layout.columns;
 
         final grid = SizedBox(
           width: width,

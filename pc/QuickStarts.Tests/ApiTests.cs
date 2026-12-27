@@ -102,7 +102,8 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/v1/layout")).StatusCode);
         await PairAsync();
         var layout = await _client.GetFromJsonAsync<ControlLayout>("/api/v1/layout");
-        Assert.Equal(4, layout!.Columns);
+        Assert.Equal(6, layout!.Columns);
+        Assert.Equal(16, layout.Rows);
         Assert.Contains(layout.Panels, p => p.Id == "pad");
         Assert.Contains("\"panels\":[{\"id\":\"pad\"", await _client.GetStringAsync("/api/v1/layout"));
     }

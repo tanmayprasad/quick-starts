@@ -15,14 +15,14 @@ namespace QuickStarts.Manager;
 /// </summary>
 public sealed class LayoutEditor : UserControl
 {
-    private const double CellW = 64, CellH = 40;
+    private const double CellW = 36, CellH = 36;   // square cells: 6 columns by 16 rows
 
     private readonly Func<List<string>> _liveKeys;
     private readonly Canvas _canvas = new() { Width = ControlLayoutStore.Columns * CellW, Height = ControlLayoutStore.Rows * CellH };
-    private readonly WrapPanel _palette = new() { Orientation = Orientation.Vertical, Width = 150 };
+    private readonly WrapPanel _palette = new() { Orientation = Orientation.Vertical, Width = 140 };
     private readonly Grid _preview = new();
     private readonly TextBlock _selected = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-    private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed, Width = ControlLayoutStore.Columns * CellW + 166 };
+    private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed, Width = ControlLayoutStore.Columns * CellW + 156 };
     private ControlLayout _layout = ControlLayoutStore.Default();
     private string _id = "pad";
     private ControlLayout _saved = ControlLayoutStore.Default();
@@ -41,7 +41,7 @@ public sealed class LayoutEditor : UserControl
         _problem.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         _selected.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
 
-        var editorWidth = ControlLayoutStore.Columns * CellW + 16 + 150;
+        var editorWidth = ControlLayoutStore.Columns * CellW + 16 + 140;
         var tools = new WrapPanel { Margin = new Thickness(0, 10, 0, 0), Width = editorWidth };
         tools.Children.Add(_selected);
         // Each group (its label and buttons) wraps as one unit.
@@ -85,7 +85,7 @@ public sealed class LayoutEditor : UserControl
         var frame = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Child = _canvas, VerticalAlignment = VerticalAlignment.Top };
         frame.SetResourceReference(Border.BorderBrushProperty, "Line");
         frame.SetResourceReference(Border.BackgroundProperty, "Surface");
-        AutomationProperties.SetName(_canvas, "Layout grid, 4 columns");
+        AutomationProperties.SetName(_canvas, "Layout grid, 6 columns");
         gridRow.Children.Add(frame);
         var side = new StackPanel { Margin = new Thickness(16, 0, 0, 0) };
         var notOn = new TextBlock { Text = "Not on the grid", FontSize = 12, Margin = new Thickness(0, 0, 0, 6) };
@@ -95,7 +95,7 @@ public sealed class LayoutEditor : UserControl
         gridRow.Children.Add(side);
         _bar.Margin = new Thickness(0, 0, 0, 10);
         _savedNote.Margin = new Thickness(0, 0, 0, 10);
-        _bar.Width = ControlLayoutStore.Columns * CellW + 166;   // as wide as the grid and its list, so it never runs under the phone drawing
+        _bar.Width = ControlLayoutStore.Columns * CellW + 156;   // as wide as the grid and its list, so it never runs under the phone drawing
         left.Children.Add(_bar);   // above the grid, so it is in view whenever the grid is
         left.Children.Add(_savedNote);
         left.Children.Add(gridRow);
@@ -241,7 +241,7 @@ public sealed class LayoutEditor : UserControl
         _palette.Children.Clear();
         foreach (var id in ControlLayoutStore.Panels.Keys.Where(id => _layout.Panels.All(p => p.Id != id)))
         {
-            var add = new Button { Content = "+  " + Label(id), Style = (Style)FindResource("Secondary"), Height = 32, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, MinWidth = 140 };
+            var add = new Button { Content = "+  " + Label(id), Style = (Style)FindResource("Secondary"), Height = 32, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, MinWidth = 130 };
             AutomationProperties.SetName(add, "Add " + Label(id) + " to the grid");
             var captured = id;
             add.Click += (_, _) => { if (ControlLayoutStore.Add(_layout, captured) is { } next) { _id = captured; Apply(next); } else Apply(null); };
@@ -270,10 +270,11 @@ public sealed class LayoutEditor : UserControl
         Canvas.SetLeft(b, p.X * CellW + 2);
         Canvas.SetTop(b, p.Y * CellH + 2);
         AutomationProperties.SetName(b, $"{Label(p.Id)} panel, {p.W} by {p.H}");
+        b.ToolTip = Label(p.Id);
         var inner = new Grid();
         inner.Children.Add(new TextBlock
         {
-            Text = Label(p.Id), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, FontWeight = FontWeights.SemiBold,
+            Text = p.W == 1 ? (p.Id == "scroll" ? "⇕" : Label(p.Id)[..1]) : Label(p.Id), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = p.W == 1 ? 16 : 12, FontWeight = FontWeights.SemiBold,
             Foreground = pill ? Brushes.White : Res("Text"), TextTrimming = TextTrimming.CharacterEllipsis, IsHitTestVisible = false,
         });
         var handle = new Border
@@ -367,7 +368,7 @@ public sealed class LayoutEditor : UserControl
         for (var r = 0; r < rows; r++)
         {
             var grows = _layout.Panels.Any(p => p.Id == "pad" && r >= p.Y && r < p.Y + p.H);
-            _preview.RowDefinitions.Add(new RowDefinition { Height = grows ? new GridLength(1, GridUnitType.Star) : new GridLength(30) });
+            _preview.RowDefinitions.Add(new RowDefinition { Height = grows ? new GridLength(1, GridUnitType.Star) : new GridLength(20) });
         }
         var keys = _liveKeys();
         foreach (var p in _layout.Panels)

@@ -39,7 +39,7 @@ void main() {
   test('the original screen is a valid grid with no overlaps', () {
     final panels = ControlLayout.original.panels;
     for (final p in panels) {
-      expect(p.isValid, isTrue, reason: p.id);
+      expect(p.isValid(), isTrue, reason: p.id);
     }
     for (var i = 0; i < panels.length; i++) {
       for (var j = i + 1; j < panels.length; j++) {
@@ -90,5 +90,28 @@ void main() {
       expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(280));
       expect(channel.log, ['shortcut Win+R', 'text notepad']);
     });
+  });
+
+  test('the finer grid the new PC sends is read with its own size', () {
+    final layout = ControlLayout.parse({
+      'columns': 6,
+      'rows': 16,
+      'panels': [panel('pad', 0, 0, 5, 8), panel('scroll', 5, 0, 1, 8), panel('windows', 0, 8, 6, 2), panel('keys', 0, 14, 3, 2)],
+    });
+    expect(layout.columns, 6);
+    expect(layout.gridRows, 16);
+    expect(layout.panels.length, 4);
+    expect(layout.of('windows')!.w, 6, reason: '6 wide is on this grid, though it would be off the first one');
+    expect(layout.rows, 16);
+  });
+
+  test('an older PC sends no rows: it is the first 4 by 9 grid', () {
+    final layout = ControlLayout.parse({
+      'columns': 4,
+      'panels': [panel('pad', 0, 0, 3, 5), panel('keys', 0, 5, 5, 1)],
+    });
+    expect(layout.columns, 4);
+    expect(layout.gridRows, 9);
+    expect(layout.has('keys'), isFalse, reason: 'five wide does not fit four columns');
   });
 }
