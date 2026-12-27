@@ -11,6 +11,7 @@ class ControlPrefs {
     this.acceleration = Acceleration.medium,
     this.tapToClick = true,
     this.naturalScroll = true,
+    this.scrollSpeed = 1.0,
     this.palmRejection = true,
     this.edgeGuard = true,
     this.haptics = const HapticSettings(),
@@ -21,6 +22,9 @@ class ControlPrefs {
   final double speed;
   final Acceleration acceleration;
   final bool tapToClick, naturalScroll, palmRejection, edgeGuard;
+
+  /// How far a page scrolls for the same finger movement (0.5 slower to 3 faster); it applies to two fingers and to the scroll bar.
+  final double scrollSpeed;
   final HapticSettings haptics;
 
   /// The strip beside the scroll strip that switches windows, and how fast it steps (0.5 slower to 2 faster).
@@ -35,6 +39,7 @@ class ControlPrefs {
     Acceleration? acceleration,
     bool? tapToClick,
     bool? naturalScroll,
+    double? scrollSpeed,
     bool? palmRejection,
     bool? edgeGuard,
     HapticSettings? haptics,
@@ -46,6 +51,7 @@ class ControlPrefs {
         acceleration: acceleration ?? this.acceleration,
         tapToClick: tapToClick ?? this.tapToClick,
         naturalScroll: naturalScroll ?? this.naturalScroll,
+        scrollSpeed: scrollSpeed ?? this.scrollSpeed,
         palmRejection: palmRejection ?? this.palmRejection,
         edgeGuard: edgeGuard ?? this.edgeGuard,
         haptics: haptics ?? this.haptics,
@@ -53,13 +59,14 @@ class ControlPrefs {
         windowSensitivity: windowSensitivity ?? this.windowSensitivity,
       );
 
-  PadSettings get pad => PadSettings(speed: speed, tapToClick: tapToClick, naturalScroll: naturalScroll, acceleration: acceleration);
+  PadSettings get pad => PadSettings(speed: speed, tapToClick: tapToClick, naturalScroll: naturalScroll, acceleration: acceleration, scrollSpeed: scrollSpeed);
 
   Map<String, dynamic> toJson() => {
         'speed': speed,
         'acceleration': acceleration.name,
         'tapToClick': tapToClick,
         'naturalScroll': naturalScroll,
+        'scrollSpeed': scrollSpeed,
         'palmRejection': palmRejection,
         'edgeGuard': edgeGuard,
         'haptics': haptics.toJson(),
@@ -76,6 +83,7 @@ class ControlPrefs {
       acceleration: Acceleration.values.asNameMap()[json['acceleration']] ?? Acceleration.medium,
       tapToClick: json['tapToClick'] != false,
       naturalScroll: json['naturalScroll'] != false,
+      scrollSpeed: json['scrollSpeed'] is num ? (json['scrollSpeed'] as num).toDouble().clamp(0.5, 3.0) : 1.0,
       palmRejection: json['palmRejection'] != false,
       edgeGuard: json['edgeGuard'] != false,
       haptics: HapticSettings.fromJson(json['haptics']),

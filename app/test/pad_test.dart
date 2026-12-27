@@ -114,6 +114,23 @@ void main() {
     expect(sink.log.where((l) => l.startsWith('r')), isEmpty);
   });
 
+  test('scroll sensitivity scales how far a page scrolls for the same finger movement', () {
+    int total(double scrollSpeed) {
+      make(settings: PadSettings(speed: 1, scrollSpeed: scrollSpeed));
+      pad.down(1, centre, ms(0));
+      pad.down(2, centre + const Offset(40, 0), ms(10));
+      for (var i = 1; i <= 10; i++) {
+        pad.move(1, centre + Offset(0, -i * 8.0), ms(i * 16));
+        pad.move(2, centre + Offset(40, -i * 8.0), ms(i * 16));
+      }
+      return sink.log.where((l) => l.startsWith('scroll')).map((l) => int.parse(l.split(',').last).abs()).fold(0, (a, b) => a + b);
+    }
+
+    final normal = total(1.0), fast = total(2.0), slow = total(0.5);
+    expect(fast, greaterThan(normal * 1.8));
+    expect(slow, lessThan(normal * 0.6));
+  });
+
   test('scrolling the other way round when natural scrolling is off', () {
     make(settings: const PadSettings(speed: 1, naturalScroll: false));
     pad.down(1, centre, ms(0));

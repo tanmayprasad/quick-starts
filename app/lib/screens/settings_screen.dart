@@ -115,6 +115,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: prefs.naturalScroll,
                   onChanged: (v) => _change(prefs.copyWith(naturalScroll: v)),
                 ),
+                ListTile(
+                  title: const Text('Scroll sensitivity'),
+                  trailing: Text('${prefs.scrollSpeed.toStringAsFixed(1)}×', style: theme.textTheme.bodyLarge),
+                  subtitle: Column(children: [
+                    Slider(
+                      value: prefs.scrollSpeed,
+                      min: 0.5,
+                      max: 3,
+                      divisions: 10,
+                      label: '${prefs.scrollSpeed.toStringAsFixed(1)}×',
+                      semanticFormatterCallback: (v) => '${v.toStringAsFixed(1)} times',
+                      onChanged: (v) => _change(prefs.copyWith(scrollSpeed: v)),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(alignment: WrapAlignment.spaceBetween, children: [
+                        Text('Slower', style: theme.textTheme.bodySmall),
+                        Text('Faster', style: theme.textTheme.bodySmall),
+                      ]),
+                    ),
+                  ]),
+                ),
                 SwitchListTile(
                   title: const Text('Ignore palms'),
                   subtitle: const Text('Large touches and stray late fingers'),

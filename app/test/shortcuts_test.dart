@@ -47,6 +47,7 @@ void main() {
       speed: 2.5,
       tapToClick: false,
       naturalScroll: false,
+      scrollSpeed: 2.5,
       palmRejection: false,
       edgeGuard: false,
       haptics: HapticSettings(enabled: false, strong: true, scrollTicks: false, touch: false, moveTicks: false),
@@ -61,6 +62,9 @@ void main() {
     expect(ControlPrefs.fromJson({'speed': 1.0}).acceleration, Acceleration.medium, reason: 'an older saved file');
     expect(again.tapToClick, isFalse);
     expect(again.naturalScroll, isFalse);
+    expect(again.scrollSpeed, 2.5);
+    expect(ControlPrefs.fromJson({'speed': 1.0}).scrollSpeed, 1.0, reason: 'an older saved file');
+    expect(ControlPrefs.fromJson({'scrollSpeed': 99}).scrollSpeed, 3.0);
     expect(again.palmRejection, isFalse);
     expect(again.edgeGuard, isFalse);
     expect(again.haptics.enabled, isFalse);

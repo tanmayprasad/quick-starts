@@ -53,10 +53,13 @@ enum Acceleration {
 }
 
 class PadSettings {
-  const PadSettings({this.speed = 1.5, this.tapToClick = true, this.naturalScroll = true, this.acceleration = Acceleration.medium});
+  const PadSettings({this.speed = 1.5, this.tapToClick = true, this.naturalScroll = true, this.acceleration = Acceleration.medium, this.scrollSpeed = 1.0});
 
   /// Pointer speed, 0.5 to 3.
   final double speed;
+
+  /// How far a page scrolls for the same finger movement, 0.5 (slower) to 3 (faster).
+  final double scrollSpeed;
   final bool tapToClick, naturalScroll;
   final Acceleration acceleration;
 }
@@ -258,8 +261,8 @@ class PadController {
 
   void _scroll(Offset delta) {
     final sign = settings.naturalScroll ? -1.0 : 1.0;
-    _sx += delta.dx * scrollUnitsPerPixel * sign;
-    _sy += delta.dy * scrollUnitsPerPixel * sign;
+    _sx += delta.dx * scrollUnitsPerPixel * settings.scrollSpeed * sign;
+    _sy += delta.dy * scrollUnitsPerPixel * settings.scrollSpeed * sign;
     final x = _sx.truncate(), y = _sy.truncate();
     _sx -= x;
     _sy -= y;
