@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -311,8 +312,11 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
           );
   }
 
-  /// One panel of the grid the user arranged on the PC.
-  Widget _panel(LayoutPanel p, {required bool hasKeyboardPanel}) {
+  /// One panel of the grid the user arranged on the PC. The key names the panel, so tests can find its whole box.
+  Widget _panel(LayoutPanel p, {required bool hasKeyboardPanel}) =>
+      KeyedSubtree(key: ValueKey('panel-${p.id}'), child: _panelBody(p, hasKeyboardPanel: hasKeyboardPanel));
+
+  Widget _panelBody(LayoutPanel p, {required bool hasKeyboardPanel}) {
     switch (p.id) {
       case 'pad':
         return _Pad(pad: _pad, locked: _locked, channel: () => _channel);
@@ -390,17 +394,21 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
     }
     if (pending != null) rows.add([pending]);
 
-    final height = constraints.maxHeight - 4;
-    final rowH = rows.isEmpty ? 0.0 : (height - (rows.length - 1) * gap) / rows.length;
+    // The page is laid out under the floating bar, so its height (and the gesture bar's) is left clear at the bottom.
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final height = constraints.maxHeight - (bottom + 4);
+    // A row never gets shorter than a finger needs; when the rows do not fit (a very short screen or huge text) the column scrolls.
+    final rowH = rows.isEmpty ? 0.0 : math.max(44.0, (height - (rows.length - 1) * gap) / rows.length);
+    final rowsHeight = rows.isEmpty ? 0.0 : rows.length * rowH + (rows.length - 1) * gap;
     final hasScroll = layout.has('scroll');
-    final right = rows.isEmpty
+    final rightRows = rows.isEmpty
         ? const SizedBox.shrink()
         : Column(children: [
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0) const SizedBox(height: gap),
               SizedBox(
                 height: rowH,
-                child: Row(children: [
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (var j = 0; j < rows[i].length; j++) ...[
                     if (j > 0) const SizedBox(width: gap),
                     Expanded(child: _panel(rows[i][j], hasKeyboardPanel: hasKeyboardPanel)),
@@ -409,9 +417,10 @@ class _ControlPageState extends State<ControlPage> with WidgetsBindingObserver {
               ),
             ],
           ]);
+    final right = rowsHeight > height ? SingleChildScrollView(child: rightRows) : rightRows;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-      child: Row(children: [
+      padding: EdgeInsets.fromLTRB(24, 0, 24, bottom + 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(flex: 3, child: _panel(layout.of('pad')!, hasKeyboardPanel: hasKeyboardPanel)),
         if (hasScroll) ...[
           const SizedBox(width: gap),

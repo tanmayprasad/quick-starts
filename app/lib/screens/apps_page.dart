@@ -260,13 +260,15 @@ class PcHeader extends StatelessWidget {
       PcLink.offline => ('Offline', Icons.cloud_off_rounded),
       _ => ('Connecting', Icons.sync_rounded),
     };
+    // Held sideways the screen is short: the header gives back some of its height.
+    final sideways = MediaQuery.orientationOf(context) == Orientation.landscape;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
+      padding: sideways ? const EdgeInsets.fromLTRB(8, 2, 16, 0) : const EdgeInsets.fromLTRB(8, 12, 16, 4),
       child: Row(children: [
         IconButton(
           tooltip: 'PC options',
           iconSize: 26,
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          constraints: BoxConstraints.tightFor(width: sideways ? 44 : 48, height: sideways ? 44 : 48),
           icon: const Icon(Icons.menu_rounded),
           onPressed: () => Scaffold.of(context).openDrawer(),
         ),
