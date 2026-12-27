@@ -5,8 +5,8 @@ Both apps share one version name, `MAJOR.MINOR.PATCH`.
 
 | Where | Field |
 |---|---|
-| `app/pubspec.yaml` | `version: 1.0.0+1`: name, then **version code** |
-| `pc/Directory.Build.props` | `<Version>1.0.0</Version>` |
+| `app/pubspec.yaml` | `version: 1.1.0+2`: name, then **version code** |
+| `pc/Directory.Build.props` | `<Version>1.1.0</Version>` |
 
 The version code is a whole number that **must go up with every upload** to Google Play, even if the name is unchanged.
 

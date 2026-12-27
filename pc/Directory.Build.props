@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Version>1.0.0</Version><!-- keep in step with app/pubspec.yaml, see docs/release.md -->
+    <Version>1.1.0</Version><!-- keep in step with app/pubspec.yaml, see docs/release.md -->
     <Company>tmesto</Company>
     <Copyright>© tmesto</Copyright>
     <Product>Quick Starts</Product>
