@@ -97,7 +97,7 @@ class AppState extends ChangeNotifier {
       final text = await _storage.readPrefs();
       if (text == null) return;
       final j = jsonDecode(text) as Map<String, dynamic>;
-      sort = j['sort'] == 'recent' ? AppSort.recent : AppSort.az;
+      sort = AppSort.values.asNameMap()[j['sort']] ?? AppSort.az;
       final type = j['type'];
       typeFilter = type is String && appTypes.containsKey(type) ? type : 'any';
       control = ControlPrefs.fromJson(j['control']);
@@ -208,7 +208,7 @@ class AppState extends ChangeNotifier {
         String? revision;
         if (session != 'signedOut') {
           // The mark first: a change made while loading then shows as a new one.
-          (_, revision) = await api.running();
+          (_, _, revision) = await api.activity();
           list = await api.apps();
           made = await api.groups();
           try {
@@ -274,11 +274,11 @@ class AppState extends ChangeNotifier {
     if (_checking || api == null || link != PcLink.online) return;
     _checking = true;
     try {
-      final (open, revision) = await api.running();
+      final (open, tray, revision) = await api.activity();
       // Something was added, hidden, pinned or grouped on the PC: load the lists again.
       if (revision != _revision) return await refresh();
-      if (apps.every((a) => a.running == open.contains(a.id))) return;
-      apps = [for (final a in apps) a.withRunning(open.contains(a.id))];
+      if (apps.every((a) => a.running == open.contains(a.id) && a.background == tray.contains(a.id))) return;
+      apps = [for (final a in apps) a.withActivity(running: open.contains(a.id), background: tray.contains(a.id))];
       notifyListeners();
     } on Object {
       // It stopped answering, or says why (paused, signed out, removed): a full refresh sorts that out.
@@ -298,10 +298,14 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<String> start(PcApp app) {
-    recent[app.id] = DateTime.now().millisecondsSinceEpoch;
-    unawaited(_savePrefs());
-    return _act((api) => api.start(app.id));
+  Future<String> start(PcApp app) async {
+    final result = await _act((api) => api.start(app.id));
+    // Only an app that really opened counts as used; a failed tap does not.
+    if (result == 'started' || result == 'focused') {
+      recent[app.id] = DateTime.now().millisecondsSinceEpoch;
+      unawaited(_savePrefs());
+    }
+    return result;
   }
 
   Future<String> closeApp(PcApp app, {bool force = false}) => _act((api) => api.closeApp(app.id, force: force));

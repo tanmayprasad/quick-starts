@@ -92,3 +92,8 @@ On the Apps page, click Name, Source or Added to sort, or use **Sort**. The defa
 
 ## Finding keys, and folding the side panel
 Under Control, **Add**, then **Find a key or shortcut** searches every key and shortcut the PC can press (try *paste*, *ctrl v* or *f5*); select one or several and press Add. The search box above your list narrows the keys you already have. The side panel folds to a row of icons with the button at its top, or with Ctrl+B, and remembers its state.
+
+## Open apps, the tray, and sorting the drawer
+The **Open** filter of the app drawer lists the apps open on the PC with a window, and the apps running in the tray with no window (marked "In the tray"; tap to bring one forward, Close to quit it). Windows' own background tasks are not listed: only apps from your own list.
+
+The sort button offers **A to Z**, **Recently used** and **Recently added**. Recently used counts what you opened on the PC as well as from the phone (the PC reports it); apps never used come last. With A to Z the Pinned and Open rows sit above the list; with the other orders the list itself is the order, with pinned and open apps in their place.

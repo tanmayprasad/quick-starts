@@ -271,6 +271,66 @@ void main() {
     expect(find.text('Update to use this.'), findsOneWidget);
   });
 
+  testWidgets('an app running in the tray is listed under Open, marked as in the tray', (tester) async {
+    final pc = FakePc();
+    await show(tester, await pairedState(pc));
+    pc.background.add('a3'); // Code Desk: a program with no window
+    pc.running.add('a7'); // Gale Chat: open with a window
+    await tester.pump(AppState.watchEvery);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open · 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Code Desk'), findsOneWidget);
+    expect(find.text('Gale Chat'), findsOneWidget);
+    expect(find.text('In the tray. Tap to open it'), findsOneWidget);
+    expect(find.text('Tap to switch to it'), findsOneWidget);
+  });
+
+  testWidgets('sorted by recently used, pinned and open apps do not sit above the list', (tester) async {
+    final pc = FakePc()
+      ..pinned.add('a3') // Code Desk, never used
+      ..running.add('a5') // Ember Games, open, never used
+      ..lastUsed['a7'] = DateTime.now().millisecondsSinceEpoch ~/ 1000; // Gale Chat was used
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.byTooltip('Sort and filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recently used'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5)); // close the sheet
+    await tester.pumpAndSettle();
+    expect(find.text('Pinned'), findsNothing);
+    expect(find.text('Open'), findsNothing);
+    // Reading order in the grid: row first, then left to right.
+    double top(String text) {
+      final p = tester.getTopLeft(find.text(text).first);
+      return p.dy * 1000 + p.dx;
+    }
+    expect(top('Gale Chat'), lessThan(top('Code Desk')), reason: 'the app that was used is first');
+    expect(top('Gale Chat'), lessThan(top('Atlas Browser')));
+    expect(top('Atlas Browser'), lessThan(top('Code Desk')), reason: 'the rest are A to Z, pinned or not');
+  });
+
+  testWidgets('sorted by recently added, the newest app is first', (tester) async {
+    final pc = FakePc()
+      ..added['a10'] = 100 // Jade Sheets
+      ..added['a5'] = 200; // Ember Games
+    await show(tester, await pairedState(pc));
+    await tester.tap(find.byTooltip('Sort and filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recently added'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    // Reading order in the grid: row first, then left to right.
+    double top(String text) {
+      final p = tester.getTopLeft(find.text(text).first);
+      return p.dy * 1000 + p.dx;
+    }
+    expect(top('Ember Games'), lessThan(top('Jade Sheets')));
+    expect(top('Jade Sheets'), lessThan(top('Atlas Browser')));
+    expect(find.text('Newest'), findsOneWidget, reason: 'the button names the order');
+  });
+
   testWidgets('an app opened on the PC appears under Open by itself, only while the app is on screen', (tester) async {
     final pc = FakePc();
     await show(tester, await pairedState(pc));

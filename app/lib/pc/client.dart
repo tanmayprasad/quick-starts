@@ -75,15 +75,30 @@ class PcApp {
       this.pinned = false,
       this.running = false,
       this.hasPanel = false,
-      this.category = 'other'});
+      this.category = 'other',
+      this.added = 0,
+      this.lastUsed = 0,
+      this.background = false});
   final String id, name, kind, iconHash;
   final bool pinned, running, hasPanel;
+
+  /// Running with no window, such as an app in the tray. (Unknown from an older PC: false.)
+  final bool background;
+
+  /// When the app was added and when the PC last saw it used, in Unix seconds; 0 when unknown or never.
+  final int added, lastUsed;
+
+  /// Open with a window, or running in the tray: what the Open filter lists.
+  bool get isOpen => running || background;
 
   /// What sort of app it is ("games", "browsers", ...), as the PC works it out; "other" when unknown or from an older PC.
   final String category;
 
-  PcApp withRunning(bool value) => PcApp(
-      id: id, name: name, kind: kind, iconHash: iconHash, pinned: pinned, running: value, hasPanel: hasPanel, category: category);
+  PcApp withActivity({required bool running, required bool background}) => PcApp(
+      id: id, name: name, kind: kind, iconHash: iconHash, pinned: pinned, running: running, hasPanel: hasPanel, category: category,
+      added: added, lastUsed: lastUsed, background: background);
+
+  PcApp withRunning(bool value) => withActivity(running: value, background: background);
 
   static PcApp fromJson(Map<String, dynamic> j) => PcApp(
         id: j['id'] as String,
@@ -94,6 +109,9 @@ class PcApp {
         running: j['running'] == true,
         hasPanel: j['hasPanel'] == true,
         category: j['category'] as String? ?? 'other',
+        added: (j['added'] as num?)?.toInt() ?? 0,
+        lastUsed: (j['lastUsed'] as num?)?.toInt() ?? 0,
+        background: j['background'] == true,
       );
 }
 
@@ -172,6 +190,9 @@ abstract class PcApi {
   /// Ids of the apps with a window on the PC, and a mark that changes when the PC's lists do.
   /// Cheap: it is asked every few seconds.
   Future<(Set<String>, String?)> running();
+
+  /// Like [running], and also the apps running with no window (the tray). An older PC has no such list: the second set is empty.
+  Future<(Set<String>, Set<String>, String?)> activity();
 
   Future<List<PcGroup>> groups();
 
@@ -292,6 +313,20 @@ class PinnedClient implements PcApi {
     String? revision;
     final data = await _send('GET', '/api/v1/running', timeout: const Duration(seconds: 6), headers: (h) => revision = h.value('x-revision'));
     return ((jsonDecode(utf8.decode(data)) as List).cast<String>().toSet(), revision);
+  }
+
+  @override
+  Future<(Set<String>, Set<String>, String?)> activity() async {
+    try {
+      String? revision;
+      final data = await _send('GET', '/api/v1/activity', timeout: const Duration(seconds: 6), headers: (h) => revision = h.value('x-revision'));
+      final j = jsonDecode(utf8.decode(data)) as Map<String, dynamic>;
+      return (((j['running'] as List?) ?? const []).cast<String>().toSet(), ((j['background'] as List?) ?? const []).cast<String>().toSet(), revision);
+    } on PcError catch (e) {
+      if (e.status != 404) rethrow;
+      final (open, revision) = await running();   // an older PC
+      return (open, <String>{}, revision);
+    }
   }
 
   @override

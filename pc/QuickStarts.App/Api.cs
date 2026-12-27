@@ -168,6 +168,15 @@ public static class Api
             return Results.Json(ids, Json.Default.ListString);
         });
 
+        // Open with a window, and running with none (in the tray). /running stays for older phones.
+        app.MapGet("/api/v1/activity", async (HttpContext context, CancellationToken ct) =>
+        {
+            var reply = await s.Agent.SendAsync(new IpcRequest("activity"), ct);
+            if (reply?.Ids is not { } ids) return NotSignedIn();
+            if (reply.Data is { } revision) context.Response.Headers["X-Revision"] = revision;
+            return Results.Json(new ActivityInfo(ids, reply.Background ?? []), Json.Default.ActivityInfo);
+        });
+
         app.MapPost("/api/v1/power", async (PowerRequest request, CancellationToken ct) =>
         {
             if (request.Action is not ("lock" or "restart" or "shutdown")) return Problem(400, "unknownAction", "This PC cannot do that.");

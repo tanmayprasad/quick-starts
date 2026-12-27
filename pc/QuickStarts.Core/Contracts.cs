@@ -5,7 +5,15 @@ namespace QuickStarts.Core;
 
 // Wire types for the phone (see docs/protocol.md) and for the named pipes between the PC parts.
 
-public sealed record AppInfo(string Id, string Name, string Kind, string IconHash, bool Pinned = false, bool Running = false, bool HasPanel = false, string Category = "other");
+/// <remarks>
+/// <c>Added</c> and <c>LastUsed</c> are Unix seconds (0 when unknown, or never used). <c>Background</c> is an app running with no
+/// window, such as one in the tray. All three were added later and default so older phones simply ignore them.
+/// </remarks>
+public sealed record AppInfo(string Id, string Name, string Kind, string IconHash, bool Pinned = false, bool Running = false, bool HasPanel = false, string Category = "other",
+    long Added = 0, long LastUsed = 0, bool Background = false);
+
+/// <summary>The apps open with a window, and the apps running with none (in the tray).</summary>
+public sealed record ActivityInfo(List<string> Running, List<string> Background);
 
 public sealed record CloseRequest(bool Force);
 public sealed record PinRequest(bool Pinned);
@@ -36,10 +44,11 @@ public sealed record IpcReply(
     List<string>? Ids = null,
     List<GroupInfo>? Groups = null,
     List<GroupResult>? Results = null,
-    List<ShortcutDef>? Shortcuts = null, ControlLayout? Layout = null);
+    List<ShortcutDef>? Shortcuts = null, ControlLayout? Layout = null, List<string>? Background = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(List<AppInfo>))]
+[JsonSerializable(typeof(ActivityInfo))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(PairingCode))]
 [JsonSerializable(typeof(CloseRequest))]

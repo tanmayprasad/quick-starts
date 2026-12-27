@@ -100,6 +100,10 @@ class FakePc {
 
   /// Ids of open and pinned apps, what was asked of the PC, and what a polite close returns.
   final Set<String> running = {};
+
+  /// Apps running with no window (the tray), and the dates the PC reports (Unix seconds).
+  final Set<String> background = {};
+  final Map<String, int> added = {}, lastUsed = {};
   final Set<String> pinned = {};
   final List<String> calls = [];
   String revision = 'r1';
@@ -131,7 +135,7 @@ class FakeApi implements PcApi {
   @override
   Future<List<PcApp>> apps() async => [
         for (var i = 0; i < sampleApps.length; i++)
-          PcApp(id: 'a$i', name: sampleApps[i], kind: sampleKinds[sampleApps[i]] ?? 'desktop', category: sampleCategories[sampleApps[i]] ?? 'other', iconHash: '', pinned: pc.pinned.contains('a$i'), running: pc.running.contains('a$i'), hasPanel: pc.withPanel.contains('a$i'))
+          PcApp(id: 'a$i', name: sampleApps[i], kind: sampleKinds[sampleApps[i]] ?? 'desktop', category: sampleCategories[sampleApps[i]] ?? 'other', iconHash: '', pinned: pc.pinned.contains('a$i'), running: pc.running.contains('a$i'), background: pc.background.contains('a$i'), added: pc.added['a$i'] ?? 0, lastUsed: pc.lastUsed['a$i'] ?? 0, hasPanel: pc.withPanel.contains('a$i'))
       ];
 
   @override
@@ -185,6 +189,13 @@ class FakeApi implements PcApi {
   Future<(String, String?)> act(String id, String actionId) async {
     pc.calls.add('act $id $actionId');
     return ('started', null);
+  }
+
+  @override
+  Future<(Set<String>, Set<String>, String?)> activity() async {
+    if (!pc.reachable) throw const SocketException('unreachable');
+    pc.checks++;
+    return ({...pc.running}, {...pc.background}, pc.revision);
   }
 
   @override

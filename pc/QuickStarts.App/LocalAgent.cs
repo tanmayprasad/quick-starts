@@ -66,10 +66,12 @@ public sealed class LocalAgent(Catalogue catalogue, Actions actions, PluginHost 
                 "power" => new IpcReply(Power.Run(request.Arg ?? "")),
                 // Asked every few seconds while the phone app is on screen: windows only, no app scan.
                 "running" => new IpcReply(true, Ids: [.. actions.Running(refresh: false)], Data: catalogue.Revision()),
+                // The same, plus the apps running with no window (the tray).
+                "activity" => ActivityReply(refresh: false),
                 "groups" => new IpcReply(true, Groups: catalogue.Groups()),
                 "shortcuts" => new IpcReply(true, Shortcuts: catalogue.Shortcuts()),
                 "layout" => new IpcReply(true, Layout: catalogue.Layout()),
-                "apps" => new IpcReply(true, Apps: catalogue.Snapshot(actions.Running())),
+                "apps" => AppsReply(),
                 "start" => Result(actions.Start(request.Arg ?? "")),
                 "close" => Result(actions.Close(request.Arg ?? "", request.Flag)),
                 "pin" => new IpcReply(catalogue.Pin(request.Arg ?? "", request.Flag)),
@@ -82,6 +84,18 @@ public sealed class LocalAgent(Catalogue catalogue, Actions actions, PluginHost 
             Console.WriteLine($"{request.Cmd} failed: {e.Message}");
             return new IpcReply(false);
         }
+    }
+
+    private IpcReply ActivityReply(bool refresh)
+    {
+        var (running, background) = actions.Activity(refresh);
+        return new IpcReply(true, Ids: [.. running], Background: [.. background], Data: catalogue.Revision());
+    }
+
+    private IpcReply AppsReply()
+    {
+        var (running, background) = actions.Activity();
+        return new IpcReply(true, Apps: catalogue.Snapshot(running, background));
     }
 
     private static IpcReply Result(string? result) => new(result != null, Data: result);

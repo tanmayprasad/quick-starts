@@ -19,6 +19,7 @@ internal sealed class FakeAgent : IAgent
             "start" => request.Arg == "a1" ? new IpcReply(true, Data: "started") : new IpcReply(false),
             "close" => new IpcReply(true, Data: request.Flag ? "closed" : "stillOpen"),
             "running" => new IpcReply(true, Ids: ["a1"], Data: "r1"),
+            "activity" => new IpcReply(true, Ids: ["a1"], Background: ["a2"], Data: "r1"),
             "power" => new IpcReply(true),
             "groups" => new IpcReply(true, Groups: [new GroupInfo("g1", "Work", ["a1"])]),
             "shortcuts" => new IpcReply(true, Shortcuts: [new ShortcutDef("Paste", ["Ctrl", "V"]), new ShortcutDef("Notepad", ["Win", "R"], true, [new(["Win", "R"]), new(null, "notepad"), new(["Enter"])])]),
@@ -86,6 +87,7 @@ public sealed class ApiTests : IAsyncLifetime
     [Theory]
     [InlineData("/api/v1/status")]
     [InlineData("/api/v1/running")]
+    [InlineData("/api/v1/activity")]
     [InlineData("/api/v1/groups")]
     [InlineData("/api/v1/apps")]
     [InlineData("/api/v1/apps/a1/icon")]
@@ -135,6 +137,9 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/v1/apps/zz/icon")).StatusCode);
         Assert.Equal("active", (await _client.GetFromJsonAsync<StatusResponse>("/api/v1/status"))!.Session);
         Assert.Equal(["a1"], await _client.GetFromJsonAsync<List<string>>("/api/v1/running"));
+        var activity = await _client.GetFromJsonAsync<ActivityInfo>("/api/v1/activity");
+        Assert.Equal(["a1"], activity!.Running);
+        Assert.Equal(["a2"], activity.Background);
     }
 
     [Fact]

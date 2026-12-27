@@ -5,7 +5,7 @@ using QuickStarts.Core.Plugins;
 namespace QuickStarts.App;
 
 /// <summary>How to start and recognise an app. Never leaves the PC.</summary>
-public sealed record AppEntryInfo(string ParsingName, string Target, CustomApp? Custom = null, string ProcessName = "", bool Quit = false);
+public sealed record AppEntryInfo(string ParsingName, string Target, CustomApp? Custom = null, string ProcessName = "", bool Quit = false, string Kind = "");
 
 /// <summary>The apps the scan helper found, with the user's changes on top.</summary>
 public sealed class Catalogue(string dataDir, PluginHost plugins)
@@ -15,6 +15,20 @@ public sealed class Catalogue(string dataDir, PluginHost plugins)
     private HashSet<string>? _pins;
     private ScanResult? _scan;
     private Customizations _user = Customizations.Empty;
+    private readonly AppUsage _usage = new(dataDir);
+    private Dictionary<string, long> _windowsUsed = [];
+    private long _windowsUsedAt;
+
+    /// <summary>When each app was last started from the phone or seen open.</summary>
+    public AppUsage Usage => _usage;
+
+    /// <summary>What Windows itself remembers about when programs were last run, read at most once a minute.</summary>
+    private Dictionary<string, long> WindowsUsed()
+    {
+        var now = Environment.TickCount64;
+        if (_windowsUsedAt == 0 || now - _windowsUsedAt > 60_000) { _windowsUsed = UserAssist.Read(); _windowsUsedAt = now; }
+        return _windowsUsed;
+    }
 
     private HashSet<string> Pins => _pins ??= File.Exists(_pinPath) ? [.. File.ReadAllLines(_pinPath)] : [];
 
@@ -49,20 +63,23 @@ public sealed class Catalogue(string dataDir, PluginHost plugins)
             if (refresh || _scan == null) Refresh();
             return Visible().ToDictionary(a => a.Id, a => new AppEntryInfo(a.ParsingName, a.Target,
                 _user.Custom.Find(c => c.Id == a.Id), _user.ProcessNames.GetValueOrDefault(a.Id, ""),
-                QuitRules.Applies(_user, a.Id, a.ParsingName, a.Target)));
+                QuitRules.Applies(_user, a.Id, a.ParsingName, a.Target), a.Kind));
         }
     }
 
     /// <summary>The list as the phone sees it right now.</summary>
-    public List<AppInfo> Snapshot(IReadOnlySet<string> running)
+    public List<AppInfo> Snapshot(IReadOnlySet<string> running, IReadOnlySet<string>? background = null)
     {
         lock (_gate)
         {
             Refresh();
+            var windowsUsed = WindowsUsed();
             var active = plugins.Active();   // once, not per app: it checks the plugins' files
             return Visible().Select(a => new AppInfo(a.Id, a.Name, a.Kind, a.IconHash, Pins.Contains(a.Id), running.Contains(a.Id),
                 active.Any(p => PluginHost.Matches(p.Manifest, Describe(a))),
-                CategoryRules.For(_user, a.Id, a.Name, a.Target, a.ParsingName, a.Folder))).ToList();
+                CategoryRules.For(_user, a.Id, a.Name, a.Target, a.ParsingName, a.Folder),
+                Added: a.Created, LastUsed: Math.Max(_usage.Get(a.Id), UserAssist.ForApp(windowsUsed, a.Name, a.ParsingName, a.Target)),
+                Background: background?.Contains(a.Id) == true)).ToList();
         }
     }
 

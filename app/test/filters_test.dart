@@ -2,8 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quick_starts/pc/client.dart';
 import 'package:quick_starts/screens/filters.dart';
 
-PcApp app(String id, String name, {String kind = 'desktop', String category = 'other', bool pinned = false, bool running = false}) =>
-    PcApp(id: id, name: name, kind: kind, iconHash: '', category: category, pinned: pinned, running: running);
+PcApp app(String id, String name,
+        {String kind = 'desktop', String category = 'other', bool pinned = false, bool running = false, bool background = false, int added = 0, int lastUsed = 0}) =>
+    PcApp(id: id, name: name, kind: kind, iconHash: '', category: category, pinned: pinned, running: running, background: background, added: added, lastUsed: lastUsed);
 
 void main() {
   final apps = [
@@ -48,5 +49,54 @@ void main() {
   test('the button says what is in force', () {
     expect(viewLabel(AppSort.az, 'any'), 'A–Z');
     expect(viewLabel(AppSort.recent, 'store'), 'Recent · Store');
+  });
+
+  group('tray apps, last used and added', () {
+    final list = [
+      app('1', 'Zed', running: true),
+      app('2', 'alpha', background: true, lastUsed: 100),
+      app('3', 'Beta', lastUsed: 300, added: 50),
+      app('4', 'Gamma', added: 400),
+      app('5', 'Delta'),
+    ];
+
+    test('Open lists apps with a window and apps running in the tray, and the chip counts both', () {
+      expect(viewOf(list, filter: 'open').map((a) => a.id), ['2', '1']);
+      expect(chipsFor(list, 'any').firstWhere((c) => c.id == 'open').count, 2);
+      expect(list[1].isOpen, isTrue);
+      expect(list[2].isOpen, isFalse);
+    });
+
+    test('recently used knows what the PC saw, never-used apps come last in A to Z', () {
+      expect(viewOf(list, sort: AppSort.recent).map((a) => a.id), ['3', '2', '5', '4', '1']);
+    });
+
+    test('the later of the PC and the phone wins, and a phone tap can put an app first', () {
+      final byPhone = viewOf(list, sort: AppSort.recent, recent: {'5': 999 * 1000});
+      expect(byPhone.first.id, '5');
+      final stale = viewOf(list, sort: AppSort.recent, recent: {'2': 1000});   // the PC saw it later (300 s is 300000 ms)
+      expect(stale.map((a) => a.id).take(2), ['3', '2']);
+    });
+
+    test('recently added puts the newest first, apps without a date last', () {
+      expect(viewOf(list, sort: AppSort.added).map((a) => a.id), ['4', '3', '2', '5', '1']);
+    });
+
+    test('sorts keep the filter and the search', () {
+      expect(viewOf(list, filter: 'open', sort: AppSort.recent).map((a) => a.id), ['2', '1']);
+      expect(viewOf(list, query: 'a', sort: AppSort.added).map((a) => a.id), ['4', '3', '2', '5']);
+    });
+
+    test('the button says which order is in force', () {
+      expect(viewLabel(AppSort.added, 'any'), 'Newest');
+      expect(viewLabel(AppSort.recent, 'store'), 'Recent · Store');
+    });
+
+    test('an app from an older PC has no dates and no tray flag', () {
+      final a = PcApp.fromJson({'id': 'x', 'name': 'X', 'kind': 'desktop', 'iconHash': ''});
+      expect([a.added, a.lastUsed, a.background, a.isOpen], [0, 0, false, false]);
+      final b = PcApp.fromJson({'id': 'x', 'name': 'X', 'kind': 'desktop', 'iconHash': '', 'added': 5, 'lastUsed': 6, 'background': true});
+      expect([b.added, b.lastUsed, b.background, b.isOpen], [5, 6, true, true]);
+    });
   });
 }

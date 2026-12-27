@@ -37,6 +37,54 @@ public sealed partial class Actions(Catalogue catalogue)
         return catalogue.Entries(refresh).Where(e => WindowsOf(e.Value, open).Count > 0).Select(e => e.Key).ToHashSet();
     }
 
+    /// <summary>
+    /// The apps open with a window, and the apps that run with none (the tray). The first are noted as used just now. An app only
+    /// counts as in the tray when it is a desktop program of this user's, outside the Windows folder (see <see cref="BackgroundRules"/>).
+    /// </summary>
+    public (HashSet<string> Running, HashSet<string> Background) Activity(bool refresh = true)
+    {
+        var open = Windows.List();
+        var entries = catalogue.Entries(refresh);
+        var running = entries.Where(e => WindowsOf(e.Value, open).Count > 0).Select(e => e.Key).ToHashSet();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        foreach (var id in running) catalogue.Usage.Touch(id, now);
+
+        var background = new HashSet<string>();
+        var processes = Windows.Processes();
+        var windowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var session = Process.GetCurrentProcess().SessionId;
+        foreach (var (id, app) in entries)
+        {
+            if (running.Contains(id)) continue;
+            foreach (var p in processes)
+            {
+                if (p.Id == Environment.ProcessId || !AppMatcher.Matches(app.ParsingName, app.Target, "", p.AppId, p.Exe, app.ProcessName)) continue;
+                if (!BackgroundRules.Counts(app.Kind, p.Exe, windowsDir) || !IsGraphical(p.Exe) || SessionOf(p.Id) != session) continue;
+                background.Add(id);
+                break;
+            }
+        }
+        return (running, background);
+    }
+
+    private static readonly Dictionary<string, bool> Graphical = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Console programs (python.exe, node.exe) are scripts running, not tray apps; the answer is kept per file.</summary>
+    private static bool IsGraphical(string exe)
+    {
+        lock (Graphical)
+        {
+            if (!Graphical.TryGetValue(exe, out var graphical)) Graphical[exe] = graphical = BackgroundRules.IsGraphical(exe);
+            return graphical;
+        }
+    }
+
+    private static int SessionOf(uint pid)
+    {
+        try { using var process = Process.GetProcessById((int)pid); return process.SessionId; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return -1; }
+    }
+
     public bool IsOpen(string id) => catalogue.Entries(false).TryGetValue(id, out var app) && WindowsOf(app, Windows.List()).Count > 0;
 
     /// <returns>"started", "focused", "notFocused" (open, but Windows would not bring it forward), or null for an unknown id or a launch Windows rejected.</returns>
@@ -44,9 +92,14 @@ public sealed partial class Actions(Catalogue catalogue)
     {
         if (!catalogue.Entries().TryGetValue(id, out var app)) return null;
         var windows = WindowsOf(app, Windows.List());
-        if (windows.Count > 0) return Windows.Focus(windows[0].Handle) ? "focused" : "notFocused";
+        if (windows.Count > 0)
+        {
+            catalogue.Usage.Touch(id, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            return Windows.Focus(windows[0].Handle) ? "focused" : "notFocused";
+        }
         Windows.ClaimForeground();
         var launched = app.Custom is { } custom ? Open(custom) : Launch(app.ParsingName);
+        if (launched) catalogue.Usage.Touch(id, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         return launched ? "started" : null;
     }
 

@@ -133,6 +133,7 @@ List<PcOption> viewOptions(BuildContext screen, AppState state) {
   return [
     o('Sort A to Z', 'sort order alphabetical name', () => state.setView(sort: AppSort.az), 'Sorted A to Z'),
     o('Sort by recently used', 'sort order recent latest used', () => state.setView(sort: AppSort.recent), 'Sorted by recently used'),
+    o('Sort by recently added', 'sort order new newest added installed', () => state.setView(sort: AppSort.added), 'Sorted by recently added'),
     o('Show desktop apps only', 'filter type desktop programs', () => state.setView(type: 'desktop'), 'Showing desktop apps'),
     o('Show Store apps only', 'filter type store microsoft', () => state.setView(type: 'store'), 'Showing Store apps'),
   ];

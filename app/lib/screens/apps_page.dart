@@ -88,6 +88,7 @@ class _AppsPageState extends State<AppsPage> {
               heading('Sort by'),
               row('A to Z', state.sort == AppSort.az, () => state.setView(sort: AppSort.az)),
               row('Recently used', state.sort == AppSort.recent, () => state.setView(sort: AppSort.recent)),
+              row('Recently added', state.sort == AppSort.added, () => state.setView(sort: AppSort.added)),
               const Divider(height: 16, indent: 24, endIndent: 24),
               heading('Show'),
               for (final e in appTypes.entries) row(e.value, state.typeFilter == e.key, () => state.setView(type: e.key)),
@@ -219,7 +220,10 @@ class _AppsPageState extends State<AppsPage> {
         ),
       ]);
     }
-    return _Grid(state, shown: shown, plain: filter != 'all' || query.isNotEmpty, query: query, options: options, pinned: list('pinned'), open: list('open'));
+    // The Pinned and Open rows above the list follow only A to Z; with any other order the list itself is the order, so an app
+    // that was never used cannot sit at the top just because it is pinned or open.
+    final sectioned = filter == 'all' && query.isEmpty && state.sort == AppSort.az;
+    return _Grid(state, shown: shown, plain: !sectioned, groupsRow: filter == 'all' && query.isEmpty, query: query, options: options, pinned: list('pinned'), open: list('open'));
   }
 }
 
@@ -288,12 +292,15 @@ class PcHeader extends StatelessWidget {
 
 class _Grid extends StatelessWidget {
   const _Grid(this.state,
-      {required this.shown, required this.plain, required this.query, required this.options, required this.pinned, required this.open});
+      {required this.shown, required this.plain, required this.groupsRow, required this.query, required this.options, required this.pinned, required this.open});
   final AppState state;
   final List<PcApp> shown, pinned, open;
 
   /// A filter or a search is on: one list instead of Pinned, Open and All apps.
   final bool plain;
+
+  /// The row of groups sits above the apps in the unfiltered view, in whatever order they are sorted.
+  final bool groupsRow;
   final String query;
   final List<PcOption> options;
 
@@ -322,7 +329,7 @@ class _Grid extends StatelessWidget {
     final openOnly = open.where((a) => !a.pinned).toList();
 
     return CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
-      if (!plain && state.groups.isNotEmpty) SliverToBoxAdapter(child: GroupRow(state, screen: context)),
+      if (groupsRow && state.groups.isNotEmpty) SliverToBoxAdapter(child: GroupRow(state, screen: context)),
       if (plain) ...[
         if (shown.isNotEmpty) ...[heading('${shown.length} $noun'), grid(shown)],
       ] else ...[

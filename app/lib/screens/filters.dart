@@ -3,7 +3,8 @@ library;
 
 import '../pc/client.dart';
 
-enum AppSort { az, recent }
+/// How the drawer is ordered: by name, by when the app was last used, or by when it was added (newest first).
+enum AppSort { az, recent, added }
 
 /// The "Show" choices: the way the PC knows an app.
 const appTypes = {'any': 'All types', 'desktop': 'Desktop apps', 'store': 'Store apps', 'custom': 'Added on the PC'};
@@ -27,7 +28,7 @@ class FilterChipInfo {
 
 bool _matches(PcApp a, String filter) => switch (filter) {
       'all' => true,
-      'open' => a.running,
+      'open' => a.isOpen,
       'pinned' => a.pinned,
       _ => a.category == filter,
     };
@@ -48,7 +49,16 @@ List<FilterChipInfo> chipsFor(List<PcApp> apps, String type) {
   ];
 }
 
-/// The apps to list. [recent] maps an app id to when it was last started from the phone (milliseconds).
+/// When an app was last used, in milliseconds: the later of what the PC saw (it also knows what was opened on the PC itself) and
+/// what this phone started. 0 for an app never used.
+int lastUsedMs(PcApp a, Map<String, int> recent) {
+  final pc = a.lastUsed * 1000;
+  final phone = recent[a.id] ?? 0;
+  return pc > phone ? pc : phone;
+}
+
+/// The apps to list. [recent] maps an app id to when it was last started from this phone (milliseconds).
+/// Apps never used sort after the used ones, and apps with no known date after the dated ones, each in A to Z order.
 List<PcApp> viewOf(
   List<PcApp> apps, {
   String filter = 'all',
@@ -60,15 +70,22 @@ List<PcApp> viewOf(
   final q = query.trim().toLowerCase();
   final list = _ofType(apps, type).where((a) => _matches(a, filter) && (q.isEmpty || a.name.toLowerCase().contains(q))).toList();
   int byName(PcApp x, PcApp y) => x.name.toLowerCase().compareTo(y.name.toLowerCase());
-  list.sort(sort == AppSort.az
-      ? byName
-      : (x, y) {
-          final c = (recent[y.id] ?? 0).compareTo(recent[x.id] ?? 0);
-          return c != 0 ? c : byName(x, y);
-        });
+  int newestFirst(int Function(PcApp) key, PcApp x, PcApp y) {
+    final c = key(y).compareTo(key(x));
+    return c != 0 ? c : byName(x, y);
+  }
+
+  switch (sort) {
+    case AppSort.az:
+      list.sort(byName);
+    case AppSort.recent:
+      list.sort((x, y) => newestFirst((a) => lastUsedMs(a, recent), x, y));
+    case AppSort.added:
+      list.sort((x, y) => newestFirst((a) => a.added, x, y));
+  }
   return list;
 }
 
 /// Text on the sort and filter button, e.g. "A-Z" or "Recent, Desktop".
 String viewLabel(AppSort sort, String type) =>
-    '${sort == AppSort.az ? 'A–Z' : 'Recent'}${type == 'any' ? '' : ' · ${appTypes[type]!.split(' ').first}'}';
+    '${switch (sort) { AppSort.az => 'A–Z', AppSort.recent => 'Recent', AppSort.added => 'Newest' }}${type == 'any' ? '' : ' · ${appTypes[type]!.split(' ').first}'}';

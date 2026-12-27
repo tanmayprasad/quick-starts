@@ -52,7 +52,7 @@ class OpenList extends StatelessWidget {
                 child: ListTile(
                   leading: AppIcon(state, app, size: 40),
                   title: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: const Text('Tap to switch to it'),
+                  subtitle: Text(app.running ? 'Tap to switch to it' : 'In the tray. Tap to open it'),
                   onTap: () => _switchTo(screen, app),
                   onLongPress: () {
                     HapticFeedback.mediumImpact();
